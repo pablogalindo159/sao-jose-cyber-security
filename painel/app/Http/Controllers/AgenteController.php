@@ -180,7 +180,7 @@ class AgenteController extends Controller
         foreach (Comando::with('dispositivo')->where('maquina_id', $m->id)->where('estado', 'pendente')->orderBy('id')->limit(10)->get() as $c) {
             // Só entrega uma vez, mesmo que duas requisições cheguem juntas.
             if (Comando::whereKey($c->id)->where('estado', 'pendente')->update(['estado' => 'enviado'])) {
-                $l[] = ['id' => $c->id, 'tipo' => $c->tipo, 'parametros' => (object) ($c->parametros ?? []), 'alvo' => $c->dispositivo ? $this->alvo($c->dispositivo, true) : null];
+                $l[] = ['id' => $c->id, 'tipo' => in_array($c->tipo, Comando::SENHA_FIXA, true) ? 'rustdesk_senha' : $c->tipo, 'parametros' => (object) ($c->parametros ?? []), 'alvo' => $c->dispositivo ? $this->alvo($c->dispositivo, true) : null];
             }
         }
 
@@ -212,6 +212,12 @@ class AgenteController extends Controller
         }
         if ($d['ok'] && $c->tipo === 'backup') {
             $d = app(Copiador::class)->receber($c->dispositivo, base64_decode((string) ($d['arquivo'] ?? ''), true) ?: '', $d['cert'] ?? null) + $d;
+        }
+        // A senha fixa só passa a valer no painel depois que a máquina confirma.
+        if ($d['ok'] && $c->tipo === 'rustdesk_fixa') {
+            $m->update(['senha_fixa' => $c->parametros['senha'], 'senha_fixa_em' => now()]);
+        } elseif ($d['ok'] && $c->tipo === 'rustdesk_fixa_fim') {
+            $m->update(['senha_fixa' => null, 'senha_fixa_em' => null]);
         }
         $c->update(['estado' => $d['ok'] ? 'ok' : 'erro', 'resultado' => $d['texto'] ?? null] + ($c->tipo === 'rustdesk_senha' && $d['ok'] ? [] : ['parametros' => null]));
 

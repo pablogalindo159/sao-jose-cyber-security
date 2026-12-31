@@ -4,7 +4,7 @@ return [
     'nome' => 'São José Cyber Security',
     'empresa' => 'Informática São José',
     'telefone' => '(41) 3283-0558',
-    'versao' => '1.7.5',
+    'versao' => '1.8.0',
 
     // Só quando o painel fica atrás de outro servidor web na mesma máquina.
     'proxies' => array_values(array_filter(explode(',', (string) env('SJ_PROXIES', '')))),

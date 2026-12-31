@@ -93,6 +93,7 @@ Route::middleware(['auth', '2fa'])->group(function () {
         Route::post('ia', [SegurancaController::class, 'analisar'])->middleware('throttle:5,1');
         Route::post('vizinhos/{vizinho}/conhecer', [SegurancaController::class, 'conhecer']);
         Route::post('maquinas/{maquina}/acessar', [AcessoRemotoController::class, 'iniciar']);
+        Route::post('maquinas/{maquina}/senha-remota/ver', [AcessoRemotoController::class, 'verSenha'])->whereUuid('maquina')->middleware('throttle:30,1');
         Route::get('acessos/{acesso}', [AcessoRemotoController::class, 'show']);
         Route::post('acessos/{acesso}/encerrar', [AcessoRemotoController::class, 'encerrar']);
         Route::post('dispositivos/{dispositivo}/acao', [DispositivoController::class, 'acao']);
@@ -128,6 +129,7 @@ Route::middleware(['auth', '2fa'])->group(function () {
     });
 
     Route::middleware('can:administrar')->group(function () {
+        Route::post('maquinas/{maquina}/senha-remota', [AcessoRemotoController::class, 'senhaFixa'])->whereUuid('maquina');
         Route::post('maquinas/{maquina}/desvincular', [MaquinaController::class, 'desvincular']);
         Route::post('protecao/clientes/{cliente}', [ProtecaoController::class, 'opcoes']);
         Route::post('maquinas/{maquina}/protecao', [ProtecaoController::class, 'maquina']);

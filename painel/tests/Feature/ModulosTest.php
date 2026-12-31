@@ -282,6 +282,73 @@ class ModulosTest extends TestCase
         $this->assertNotSame($senha, $this->enviar()->json('comandos.0.parametros.senha'));
     }
 
+    public function test_senha_fixa_por_maquina(): void
+    {
+        $this->m->update(['rustdesk_id' => '123456789', 'visto_em' => now()]);
+        $url = "/maquinas/{$this->m->uuid}";
+        $responder = function (bool $ok, string $texto = 'Concluído') {
+            $c = $this->enviar()->assertJsonPath('comandos.0.tipo', 'rustdesk_senha')->json('comandos.0');
+            $this->withToken($this->t)->postJson('/api/v1/resultado', ['id' => $c['id'], 'ok' => $ok, 'texto' => $texto])->assertOk();
+
+            return $c['parametros']['senha'];
+        };
+
+        // Técnico não liga; administrador liga.
+        $this->como('tecnico');
+        $this->post("$url/senha-remota", ['acao' => 'definir'])->assertForbidden();
+        $this->post("$url/senha-remota/ver")->assertNotFound();
+        $this->como();
+        $this->post("$url/senha-remota", ['acao' => 'desligar'])->assertSessionHasErrors('acesso');
+        $this->post("$url/senha-remota", ['acao' => 'definir'])->assertSessionHasNoErrors();
+        $this->assertNull($this->m->fresh()->senha_fixa);
+        $this->get($url)->assertSee('Trocando a senha');
+        $this->post("$url/senha-remota", ['acao' => 'definir'])->assertSessionHasErrors('acesso');
+        $this->post("$url/acessar")->assertSessionHasErrors('acesso');
+        $senha = $responder(true);
+        $this->assertSame(24, strlen($senha));
+        $this->assertSame($senha, $this->m->fresh()->senha_fixa);
+        $this->assertStringNotContainsString($senha, DB::table('maquinas')->where('id', $this->m->id)->value('senha_fixa'));
+        $this->assertArrayNotHasKey('senha_fixa', $this->m->fresh()->toArray());
+        $this->assertNull(Comando::where('tipo', 'rustdesk_fixa')->sole()->parametros);
+
+        // A página da máquina não mostra a senha; o clique mostra e registra.
+        $this->como('tecnico');
+        $this->get($url)->assertOk()->assertSee('Ver senha fixa')->assertDontSee($senha)->assertDontSee('Ligar senha fixa');
+        $this->post("$url/senha-remota/ver")->assertOk()->assertSee($senha)->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertDatabaseHas('auditoria', ['acao' => 'Senha fixa vista']);
+        $this->como('visualizador');
+        $this->post("$url/senha-remota/ver")->assertForbidden();
+
+        // Acesso na hora, e encerrar não troca a senha.
+        $this->como('tecnico');
+        $this->post("$url/acessar")->assertRedirect();
+        $a = Acesso::sole();
+        $this->get("/acessos/{$a->id}")->assertSee($senha)->assertSee('Senha desta máquina');
+        $this->como();
+        $this->post("$url/senha-remota", ['acao' => 'definir'])->assertSessionHasErrors('acesso');
+        $this->como('tecnico');
+        $this->post("/acessos/{$a->id}/encerrar", ['minutos' => 5])->assertSessionHasNoErrors();
+        $this->assertSame([], $this->enviar()->json('comandos'));
+
+        // Troca recusada pela máquina mantém a atual; depois troca e desliga.
+        $this->como();
+        $this->post("$url/senha-remota", ['acao' => 'definir']);
+        $responder(false, 'Settings are disabled!');
+        $this->assertSame($senha, $this->m->fresh()->senha_fixa);
+        $this->get($url)->assertSee('Settings are disabled!');
+        $this->post("$url/senha-remota", ['acao' => 'definir']);
+        $nova = $responder(true);
+        $this->assertNotSame($senha, $nova);
+        $this->assertSame($nova, $this->m->fresh()->senha_fixa);
+        $this->get($url)->assertDontSee('falhou');
+        $this->post("$url/senha-remota", ['acao' => 'desligar'])->assertSessionHasNoErrors();
+        $this->assertNotSame($nova, $responder(true));
+        $this->assertNull($this->m->fresh()->senha_fixa);
+        foreach (DB::table('auditoria')->get() as $l) {
+            $this->assertStringNotContainsString($nova, json_encode($l));
+        }
+    }
+
     public function test_contrato_franquia_e_mensalidade(): void
     {
         $this->como();

@@ -43,6 +43,8 @@ class MaquinaController extends Controller
             'unidades' => $maquina->cliente->unidades()->orderBy('nome')->get(),
             'serie' => $this->serie($maquina),
             'comandos' => Comando::with('autor')->where('maquina_id', $maquina->id)->where('tipo', 'servico_reiniciar')->latest('id')->limit(5)->get(),
+            'trocandoSenha' => $maquina->trocandoSenha(),
+            'senhaErro' => ($u = Comando::where('maquina_id', $maquina->id)->whereIn('tipo', Comando::SENHA_FIXA)->latest('id')->first())?->estado === 'erro' ? $u->resultado : null,
             'acessos' => Acesso::with('autor')->where('maquina_id', $maquina->id)->latest('id')->limit(10)->get(),
             'incidentes' => $maquina->incidentes()->with('responsavel', 'cliente')->latest('aberto_em')->limit(15)->get(),
         ]);

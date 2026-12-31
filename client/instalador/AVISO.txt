@@ -14,7 +14,7 @@ O QUE É ENVIADO
 - Se este computador foi escolhido para vigiar a rede: dispositivos conectados a ela e dados de roteadores, câmeras e impressoras cadastrados
 
 ACESSO REMOTO
-Se o acesso remoto (programa InfoSaoJoseRemoto, baseado no RustDesk, ou o próprio RustDesk) estiver instalado, a equipe da Informática São José pode se conectar para prestar suporte. Cada acesso usa uma senha nova e fica registrado.
+Se o acesso remoto (programa InfoSaoJoseRemoto, baseado no RustDesk, ou o próprio RustDesk) estiver instalado, a equipe da Informática São José pode se conectar para prestar suporte. O acesso usa uma senha nova a cada vez ou uma senha exclusiva deste computador, e uma janela mostra quando há alguém conectado.
 
 O QUE NÃO É ENVIADO
 - Conteúdo de arquivos, e-mails ou mensagens

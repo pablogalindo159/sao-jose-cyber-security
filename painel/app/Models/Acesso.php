@@ -28,11 +28,14 @@ class Acesso extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    /** Encerra e troca a senha por outra que ninguém conhece. */
+    /** Encerra e troca a senha por outra que ninguém conhece, a não ser que a máquina use senha fixa. */
     public function encerrar(?int $minutos = null): void
     {
         $this->update(['fim' => now(), 'minutos' => $minutos ?? max(1, (int) $this->inicio->diffInMinutes(now()))]);
         $this->comando?->update(['parametros' => null]);
+        if ($this->maquina->senha_fixa) {
+            return;
+        }
         Comando::create(['maquina_id' => $this->maquina_id, 'user_id' => $this->user_id, 'tipo' => 'rustdesk_senha', 'parametros' => ['senha' => bin2hex(random_bytes(24))]]);
     }
 }
