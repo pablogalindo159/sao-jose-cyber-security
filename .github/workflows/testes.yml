@@ -46,6 +46,10 @@ jobs:
           for i in $(seq 60); do docker compose exec -T web curl -fsS -m 5 -o /dev/null http://127.0.0.1:8000/up >/dev/null 2>&1 && break; sleep 3; done
           curl -fsS -H 'Host: teste.local' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8090/entrar | grep -q 'name="password"'
           curl -fsS -o /dev/null http://127.0.0.1:8090/baixar/SJCyberSetup.exe
+      - name: Relatório em PDF com o logo
+        run: |
+          docker compose exec -T web php artisan tinker --execute='$c=App\Models\Cliente::create(["nome"=>"Teste","ativo"=>true]);$r=app(App\Services\Relatorio::class);echo "PDF ",strlen($r->pdf($r->dados($c,null,now()->startOfMonth(),now())));' | tee pdf.txt
+          test "$(grep -o 'PDF [0-9]*' pdf.txt | cut -d' ' -f2)" -gt 60000
       - name: Zabbix e Grafana
         run: |
           ./modulos.sh zabbix

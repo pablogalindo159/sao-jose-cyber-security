@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071322">
-<title>@yield('titulo') · {{ config('sj.nome') }}</title><link rel="icon" href="/assets/logo.svg"><link rel="stylesheet" href="/assets/app.css"></head>
+<title>@yield('titulo') · {{ config('sj.nome') }}</title><link rel="icon" type="image/png" href="/assets/simbolo.png"><link rel="apple-touch-icon" href="/assets/simbolo.png"><link rel="stylesheet" href="/assets/app.css?v={{ config('sj.versao') }}"></head>
 @php
 $g = request()->query('grupo'); $t = request()->route('maquina')?->tipo ?? request()->query('tipo'); $ver = request()->query('ver');
 $sev = \App\Models\Incidente::whereNull('resolvido_em')->toBase()->selectRaw('severidade, count(*) as n')->groupBy('severidade')->pluck('n', 'severidade');
@@ -13,11 +13,11 @@ if (Gate::allows('administrar')) { array_push($itens, ['/arquivos', 'Arquivos', 
 @endphp
 <body class="{{ request()->boolean('tv') ? 'tv' : '' }}" @hasSection('atualiza') data-atualiza="@yield('atualiza')" @endif>
 <div class="casca"><nav class="lat" id="menu" aria-label="Principal">
-<a class="marca" href="/">@include('partes.ic', ['n' => 'pc'])<span>Informática<br>São José</span></a>
+<a class="marca" href="/"><img src="/assets/logo-empresa.png" alt="{{ config('sj.empresa') }}" width="900" height="352"></a>
 @foreach($itens as [$u, $n, $i, $on])<a class="item {{ $on ? 'on' : '' }}" href="{{ $u }}">@include('partes.ic', ['n' => $i]){{ $n }}</a>@endforeach
 </nav><div class="corpo"><header>
 <button class="menu" type="button" aria-label="Abrir menu" aria-controls="menu">@include('partes.ic', ['n' => 'menu'])</button>
-<a class="titulo" href="/"><img src="/assets/logo.svg" alt=""><span><b>{{ config('sj.nome') }}</b><small>Painel Operacional</small></span></a>
+<a class="titulo" href="/"><img src="/assets/simbolo.png" alt=""><span><b>{{ config('sj.nome') }}</b><small>Painel Operacional</small></span></a>
 <form class="busca" action="/buscar" role="search">@include('partes.ic', ['n' => 'search'])<input name="q" value="{{ request()->is('buscar') ? request()->query('q') : '' }}" placeholder="Buscar clientes, unidades, dispositivos, IP…" aria-label="Buscar"><kbd>Ctrl + K</kbd></form>
 <a class="estado {{ $sev->get('critica') ? 'offline' : ($sev->sum() ? 'media' : 'online') }}" href="/incidentes">{{ $sev->get('critica') ? 'Com falha crítica' : ($sev->sum() ? 'Com alertas' : 'Operacional') }}</a>
 <a class="sino" href="/incidentes" aria-label="{{ $sev->sum() }} alertas em aberto">@include('partes.ic', ['n' => 'bell'])@if($sev->sum())<i>{{ min($sev->sum(), 99) }}</i>@endif</a>
