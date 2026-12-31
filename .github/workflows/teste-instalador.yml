@@ -9,12 +9,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.3', extensions: 'intl, zip, gd, pdo_sqlite, sodium'}
+        with: {php-version: '8.3', extensions: 'intl, zip, gd, pdo_sqlite, sqlite3, sodium, fileinfo, mbstring, openssl, curl, dom, xml'}
       - name: Painel local
         shell: bash
         working-directory: painel
         run: |
-          composer install --no-interaction --prefer-dist -q
+          composer install --no-interaction --prefer-dist --ignore-platform-reqs > c.log 2>&1 || { echo "::error::$(tail -c 900 c.log | tr '\n' ' ')"; exit 1; }
           sed -e 's/^APP_ENV=.*/APP_ENV=local/' -e 's#^APP_URL=.*#APP_URL=http://127.0.0.1:8000#' -e 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' -e '/^DB_\(HOST\|PORT\|DATABASE\|USERNAME\|PASSWORD\)=/d' -e 's/^LOG_CHANNEL=.*/LOG_CHANNEL=single/' -e 's/^CACHE_STORE=.*/CACHE_STORE=file/' .env.example > .env
           printf '\nSJ_CREDENCIAIS_SEM_HTTPS=true\n' >> .env
           touch database/database.sqlite
