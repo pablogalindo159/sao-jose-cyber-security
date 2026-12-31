@@ -1,0 +1,25 @@
+name: Teste do instalador
+on:
+  push: {branches: [teste-instalador]}
+permissions: {contents: read}
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.3', extensions: 'intl, zip, gd, pdo_sqlite, sodium'}
+      - name: Painel local
+        shell: bash
+        working-directory: painel
+        run: |
+          composer install --no-interaction --prefer-dist -q
+          sed -e 's/^APP_ENV=.*/APP_ENV=local/' -e 's#^APP_URL=.*#APP_URL=http://127.0.0.1:8000#' -e 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' -e '/^DB_\(HOST\|PORT\|DATABASE\|USERNAME\|PASSWORD\)=/d' -e 's/^LOG_CHANNEL=.*/LOG_CHANNEL=single/' -e 's/^CACHE_STORE=.*/CACHE_STORE=file/' .env.example > .env
+          printf '\nSJ_CREDENCIAIS_SEM_HTTPS=true\n' >> .env
+          touch database/database.sqlite
+          php artisan key:generate --force
+          php artisan migrate --force | tail -2
+      - name: Instala e testa
+        shell: pwsh
+        run: ./.github/teste-instalador.ps1
