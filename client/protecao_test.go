@@ -68,9 +68,22 @@ func documentos(t *testing.T, pasta string, n int) []string {
 	return r
 }
 
+// No Windows, a pasta temporária fica em AppData, que o vigia ignora de propósito.
+func pastaComum(t *testing.T) string {
+	if plataforma != "windows" {
+		return t.TempDir()
+	}
+	d, err := os.MkdirTemp(`C:\`, "sj-teste")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(d) })
+	return d
+}
+
 func TestRansomwareIsolaEVolta(t *testing.T) {
 	p, f := protecaoTeste(t)
-	d := t.TempDir()
+	d := pastaComum(t)
 	docs := documentos(t, d, 60)
 	conf := &ConfProtecao{Ransomware: "isolar", Pastas: []string{d}}
 	p.ajustar(conf, nil)
@@ -160,7 +173,7 @@ func TestIscaEConteudoEmbaralhado(t *testing.T) {
 	} {
 		t.Run(nome, func(t *testing.T) {
 			p, f := protecaoTeste(t)
-			d := t.TempDir()
+			d := pastaComum(t)
 			docs := documentos(t, d, 50)
 			p.ajustar(&ConfProtecao{Ransomware: "avisar", Pastas: []string{d}}, nil)
 			time.Sleep(400 * time.Millisecond)

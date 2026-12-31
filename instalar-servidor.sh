@@ -58,7 +58,7 @@ fi
 echo "Montando o painel. Na primeira vez leva alguns minutos."
 docker compose up -d --build
 echo "Aguardando o painel..."
-n=0; until docker compose exec -T web php artisan migrate:status >/dev/null 2>&1; do n=$((n+1)); [ $n -lt 60 ] || { docker compose logs --tail 60 web; para "o painel não ligou. Me mande as linhas acima."; }; sleep 3; done
+n=0; until docker compose exec -T web curl -fsS -m 5 -o /dev/null http://127.0.0.1:8000/up >/dev/null 2>&1; do n=$((n+1)); [ $n -lt 60 ] || { docker compose logs --tail 60 web; para "o painel não ligou. Me mande as linhas acima."; }; sleep 3; done
 
 if [ -n "$NGINX" ]; then
   P=$(valor SJ_PORTA_HTTP); P=${P##*:}
