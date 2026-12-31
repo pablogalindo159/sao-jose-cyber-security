@@ -13,11 +13,11 @@ if (Gate::allows('administrar')) { array_push($itens, ['/arquivos', 'Arquivos', 
 @endphp
 <body class="{{ request()->boolean('tv') ? 'tv' : '' }}" @hasSection('atualiza') data-atualiza="@yield('atualiza')" @endif>
 <div class="casca"><nav class="lat" id="menu" aria-label="Principal">
-<a class="marca" href="/"><img src="/assets/logo-claro.png" alt="{{ config('sj.empresa') }}" width="900" height="352"></a>
+<a class="marca" href="/"><img src="/assets/logo-claro.png?v={{ config('sj.versao') }}" alt="{{ config('sj.empresa') }}" width="900" height="352"></a>
 @foreach($itens as [$u, $n, $i, $on])<a class="item {{ $on ? 'on' : '' }}" href="{{ $u }}">@include('partes.ic', ['n' => $i]){{ $n }}</a>@endforeach
 </nav><div class="corpo"><header>
 <button class="menu" type="button" aria-label="Abrir menu" aria-controls="menu">@include('partes.ic', ['n' => 'menu'])</button>
-<a class="titulo" href="/"><img src="/assets/simbolo-claro.png" alt=""><span><b>{{ config('sj.nome') }}</b><small>Painel Operacional</small></span></a>
+<a class="titulo" href="/"><img src="/assets/simbolo-claro.png?v={{ config('sj.versao') }}" alt=""><span><b>{{ config('sj.nome') }}</b><small>Painel Operacional</small></span></a>
 <form class="busca" action="/buscar" role="search">@include('partes.ic', ['n' => 'search'])<input name="q" value="{{ request()->is('buscar') ? request()->query('q') : '' }}" placeholder="Buscar clientes, unidades, dispositivos, IP…" aria-label="Buscar"><kbd>Ctrl + K</kbd></form>
 <a class="estado {{ $sev->get('critica') ? 'offline' : ($sev->sum() ? 'media' : 'online') }}" href="/incidentes">{{ $sev->get('critica') ? 'Com falha crítica' : ($sev->sum() ? 'Com alertas' : 'Operacional') }}</a>
 <a class="sino" href="/incidentes" aria-label="{{ $sev->sum() }} alertas em aberto">@include('partes.ic', ['n' => 'bell'])@if($sev->sum())<i>{{ min($sev->sum(), 99) }}</i>@endif</a>
