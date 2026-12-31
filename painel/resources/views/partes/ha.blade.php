@@ -1,0 +1,1 @@
+@if($s === null)nunca @elseif($s < 120)há {{ (int) $s }} s @elseif($s < 7200)há {{ intdiv((int) $s, 60) }} min @elseif($s < 172800)há {{ intdiv((int) $s, 3600) }} h @else há {{ intdiv((int) $s, 86400) }} dias @endif

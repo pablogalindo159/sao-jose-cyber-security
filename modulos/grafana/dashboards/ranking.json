@@ -1,0 +1,314 @@
+{
+ "uid": "sjcyber-ranking",
+ "title": "Quem mais consome",
+ "timezone": "America/Sao_Paulo",
+ "refresh": "5m",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-24h",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "cliente",
+    "label": "Cliente",
+    "type": "query",
+    "datasource": {
+     "type": "postgres",
+     "uid": "sjcyber"
+    },
+    "query": "SELECT nome AS __text, id AS __value FROM clientes WHERE ativo ORDER BY nome",
+    "includeAll": true,
+    "multi": true,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    },
+    "refresh": 1
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "title": "Processador, média",
+   "type": "bargauge",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT coalesce(x.apelido,x.nome) || ' (' || c.nome || ')' AS nome, avg(m.cpu) AS valor FROM metricas m JOIN maquinas x ON x.id=m.maquina_id JOIN clientes c ON c.id=x.cliente_id WHERE x.cliente_id IN ($cliente) AND m.registrado_em AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
+    }
+   ],
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic",
+    "reduceOptions": {
+     "values": true,
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^valor$/"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "title": "Memória, média",
+   "type": "bargauge",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT coalesce(x.apelido,x.nome) || ' (' || c.nome || ')' AS nome, avg(m.memoria) AS valor FROM metricas m JOIN maquinas x ON x.id=m.maquina_id JOIN clientes c ON c.id=x.cliente_id WHERE x.cliente_id IN ($cliente) AND m.registrado_em AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
+    }
+   ],
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic",
+    "reduceOptions": {
+     "values": true,
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^valor$/"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "title": "Disco mais cheio",
+   "type": "bargauge",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 9,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT coalesce(x.apelido,x.nome) || ' (' || c.nome || ')' AS nome, max(m.disco) AS valor FROM metricas m JOIN maquinas x ON x.id=m.maquina_id JOIN clientes c ON c.id=x.cliente_id WHERE x.cliente_id IN ($cliente) AND m.registrado_em AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
+    }
+   ],
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic",
+    "reduceOptions": {
+     "values": true,
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^valor$/"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "title": "Menor disponibilidade",
+   "type": "bargauge",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 9,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT d.nome || ' (' || c.nome || ')' AS nome, 100.0*sum(t.ok)/nullif(sum(t.total),0) AS valor FROM disponibilidade t JOIN dispositivos d ON d.id=t.dispositivo_id JOIN clientes c ON c.id=d.cliente_id WHERE d.cliente_id IN ($cliente) AND t.inicio AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() GROUP BY 1 HAVING sum(t.total)>0 ORDER BY 2 LIMIT 10"
+    }
+   ],
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic",
+    "reduceOptions": {
+     "values": true,
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^valor$/"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "title": "Internet: mais recebeu",
+   "type": "bargauge",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "decbytes",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT d.nome || ' (' || c.nome || ')' AS nome, sum(t.rx/t.amostras)*600/8 AS valor FROM trafego t JOIN dispositivos d ON d.id=t.dispositivo_id JOIN clientes c ON c.id=d.cliente_id WHERE t.amostras>0 AND d.cliente_id IN ($cliente) AND t.inicio AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
+    }
+   ],
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic",
+    "reduceOptions": {
+     "values": true,
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^valor$/"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "title": "Internet: mais enviou",
+   "type": "bargauge",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 18,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "decbytes",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT d.nome || ' (' || c.nome || ')' AS nome, sum(t.tx/t.amostras)*600/8 AS valor FROM trafego t JOIN dispositivos d ON d.id=t.dispositivo_id JOIN clientes c ON c.id=d.cliente_id WHERE t.amostras>0 AND d.cliente_id IN ($cliente) AND t.inicio AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
+    }
+   ],
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic",
+    "reduceOptions": {
+     "values": true,
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^valor$/"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+apiVersion: 1
+datasources:
+  - name: Painel
+    uid: sjcyber
+    type: postgres
+    url: banco:5432
+    user: leitura
+    isDefault: true
+    editable: false
+    jsonData: {database: sjcyber, sslmode: disable, postgresVersion: 1700}
+    secureJsonData: {password: $SJ_LEITURA_SENHA}
+  # Só responde com o módulo zabbix ligado.
+  - name: Histórico
+    uid: sjlongo
+    type: postgres
+    url: zabbix-banco:5432
+    user: leitura
+    editable: false
+    jsonData: {database: zabbix, sslmode: disable, postgresVersion: 1600}
+    secureJsonData: {password: $SJ_LEITURA_SENHA}

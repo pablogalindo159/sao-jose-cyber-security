@@ -1,0 +1,111 @@
+name: sjcyber
+services:
+  banco:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sjcyber
+      POSTGRES_USER: sjcyber
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?rode ./instalar-servidor.sh}
+    volumes: [banco:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sjcyber"]
+      interval: 5s
+      retries: 20
+  web:
+    build: ./painel
+    image: sjcyber-painel
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SERVER_NAME: ${SJ_SERVIDOR:-${DOMINIO}}
+      CADDY_EXTRA_CONFIG: import /etc/sj/interno.caddy
+      CADDY_SERVER_EXTRA_DIRECTIVES: import /etc/sj/graficos.caddy
+    command: sh -c "php artisan migrate --force && php artisan config:cache && php artisan route:cache && exec frankenphp run --config /etc/caddy/Caddyfile"
+    # Atrás do nginx, o instalador troca estas portas por portas internas no .env.
+    ports: ["${SJ_PORTA_HTTP:-80}:80", "${SJ_PORTA_HTTPS:-443}:443"]
+    volumes: [caddy_dados:/data, caddy_config:/config, arquivos:/app/storage/app, ./modulos/web:/etc/sj:ro]
+    depends_on:
+      banco: {condition: service_healthy}
+  tarefas:
+    image: sjcyber-painel
+    restart: unless-stopped
+    env_file: .env
+    command: php artisan schedule:work
+    volumes: [arquivos:/app/storage/app]
+    healthcheck: {disable: true}
+    depends_on: [web]
+  # Acesso remoto. Liga com: docker compose --profile acesso up -d
+  rustdesk-id:
+    image: rustdesk/rustdesk-server:latest
+    profiles: [acesso]
+    command: hbbs -r ${DOMINIO}:21117
+    restart: unless-stopped
+    ports: ["21115:21115", "21116:21116", "21116:21116/udp"]
+    volumes: [rustdesk:/root]
+    depends_on: [rustdesk-rele]
+  rustdesk-rele:
+    image: rustdesk/rustdesk-server:latest
+    profiles: [acesso]
+    command: hbbr
+    restart: unless-stopped
+    ports: ["21117:21117"]
+    volumes: [rustdesk:/root]
+  # Gráficos dentro do painel, com o login do painel. Liga com: ./modulos.sh grafana
+  # Sem porta aberta de propósito: quem chega direto aqui poderia fingir ser outro usuário.
+  grafana:
+    image: grafana/grafana:12.4.9
+    profiles: [grafana]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${SJ_GRAFANA_SENHA:-}
+      GF_SERVER_ROOT_URL: https://${DOMINIO}/motor-graficos/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_AUTH_PROXY_ENABLED: "true"
+      GF_AUTH_PROXY_HEADER_NAME: X-WEBAUTH-USER
+      GF_AUTH_PROXY_HEADERS: Role:X-WEBAUTH-ROLE
+      GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_DEFAULT_THEME: dark
+      GF_USERS_DEFAULT_LANGUAGE: pt-BR
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      SJ_LEITURA_SENHA: ${SJ_LEITURA_SENHA:-}
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./modulos/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./modulos/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    depends_on:
+      banco: {condition: service_healthy}
+  # Monitoramento extra. Liga com: ./modulos.sh zabbix
+  zabbix-banco:
+    image: postgres:16-alpine
+    profiles: [zabbix]
+    restart: unless-stopped
+    environment: {POSTGRES_DB: zabbix, POSTGRES_USER: zabbix, POSTGRES_PASSWORD: "${SJ_ZABBIX_SENHA:-}"}
+    volumes: [zabbix_banco:/var/lib/postgresql/data]
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:alpine-7.0-latest
+    profiles: [zabbix]
+    restart: unless-stopped
+    environment: {DB_SERVER_HOST: zabbix-banco, POSTGRES_DB: zabbix, POSTGRES_USER: zabbix, POSTGRES_PASSWORD: "${SJ_ZABBIX_SENHA:-}"}
+    ports: ["127.0.0.1:10051:10051"]
+    depends_on: [zabbix-banco]
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest
+    profiles: [zabbix]
+    restart: unless-stopped
+    environment: {ZBX_SERVER_HOST: zabbix-server, DB_SERVER_HOST: zabbix-banco, POSTGRES_DB: zabbix, POSTGRES_USER: zabbix, POSTGRES_PASSWORD: "${SJ_ZABBIX_SENHA:-}", PHP_TZ: America/Sao_Paulo}
+    ports: ["127.0.0.1:8081:8080"]
+    depends_on: [zabbix-server]
+volumes:
+  grafana:
+  zabbix_banco:
+  arquivos:
+  rustdesk:
+  banco:
+  caddy_dados:
+  caddy_config:

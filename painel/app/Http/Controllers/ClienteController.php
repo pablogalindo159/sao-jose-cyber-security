@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Auditoria;
+use App\Models\Cliente;
+use App\Models\CodigoAtivacao;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+class ClienteController extends Controller
+{
+    public function index(Request $r)
+    {
+        $busca = trim((string) $r->query('busca'));
+
+        return view('clientes.index', [
+            'busca' => $busca,
+            'clientes' => Cliente::withCount(['maquinas' => fn ($q) => $q->whereNull('desvinculada_em')])
+                ->when($busca, fn ($q) => $q->where(fn ($w) => $w->whereLike('nome', "%$busca%")->orWhereLike('documento', "%$busca%")))
+                ->orderByDesc('ativo')->orderBy('nome')->paginate(30)->withQueryString(),
+        ]);
+    }
+
+    public function show(Cliente $cliente)
+    {
+        return view('clientes.show', [
+            'cliente' => $cliente,
+            'contrato' => $cliente->contratos()->with('plano')->where('ativo', true)->first(),
+            'unidades' => $cliente->unidades()->orderBy('nome')->get(),
+            'dispositivos' => $cliente->dispositivos()->with('unidade')->orderBy('nome')->get(),
+            'maquinas' => $cliente->maquinas()->with('unidade')->whereNull('desvinculada_em')->orderBy('nome')->get(),
+            'codigos' => $cliente->codigos()->with('unidade')->latest('id')->limit(10)->get(),
+        ]);
+    }
+
+    public function form(?Cliente $cliente = null)
+    {
+        return view('clientes.form', ['cliente' => $cliente ?? new Cliente(['ativo' => true])]);
+    }
+
+    public function salvar(Request $r, ?Cliente $cliente = null)
+    {
+        $cliente ??= new Cliente;
+        $d = $r->validate([
+            'nome' => 'required|string|max:150', 'documento' => 'nullable|string|max:20', 'telefone' => 'nullable|string|max:30',
+            'email' => 'nullable|email|max:150', 'autorizado_em' => 'nullable|date|before_or_equal:today', 'observacoes' => 'nullable|string|max:5000',
+            'relatorio_email' => 'nullable|email|max:200',
+            'codigo_externo' => ['nullable', 'string', 'max:50', Rule::unique('clientes')->ignore($cliente->id)],
+        ]);
+        $novo = ! $cliente->exists;
+        $cliente->fill($d + ['ativo' => $novo || $r->boolean('ativo')])->save();
+        Auditoria::registrar($novo ? 'Cliente criado' : 'Cliente alterado', $cliente->nome, ['campos' => array_keys($novo ? $d : $cliente->getChanges())]);
+
+        return redirect("/clientes/{$cliente->id}")->with('ok', 'Cliente salvo.');
+    }
+
+    public function unidade(Request $r, Cliente $cliente)
+    {
+        $cliente->unidades()->create($r->validate(['nome' => 'required|string|max:120', 'endereco' => 'nullable|string|max:200']) + ['central' => $cliente->unidades()->doesntExist()]);
+        Auditoria::registrar('Unidade criada', $cliente->nome.' / '.$r->input('nome'));
+
+        return back()->with('ok', 'Unidade adicionada.');
+    }
+
+    public function codigo(Request $r, Cliente $cliente)
+    {
+        $d = $r->validate([
+            'unidade_id' => ['nullable', Rule::exists('unidades', 'id')->where('cliente_id', $cliente->id)],
+            'limite_usos' => 'required|integer|between:1,200',
+            'dias' => 'required|integer|between:1,30',
+        ]);
+        if (! $cliente->ativo || ! $cliente->autorizado_em) {
+            return back()->withErrors(['codigo' => 'Registre a data de autorização do cliente antes de gerar códigos.']);
+        }
+        $texto = CodigoAtivacao::gerarTexto();
+        CodigoAtivacao::create([
+            'cliente_id' => $cliente->id, 'unidade_id' => $d['unidade_id'] ?? null, 'criado_por' => $r->user()->id,
+            'hash' => CodigoAtivacao::hashDe($texto), 'final' => substr($texto, -4),
+            'limite_usos' => $d['limite_usos'], 'expira_em' => now()->addDays((int) $d['dias']),
+        ]);
+        Auditoria::registrar('Código de ativação gerado', $cliente->nome, ['final' => substr($texto, -4), 'usos' => $d['limite_usos']]);
+
+        return back()->with('codigo_novo', $texto);
+    }
+
+    public function revogar(CodigoAtivacao $codigo)
+    {
+        $codigo->update(['revogado_em' => now()]);
+        Auditoria::registrar('Código de ativação revogado', $codigo->cliente->nome, ['final' => $codigo->final]);
+
+        return back()->with('ok', 'Código revogado.');
+    }
+}

@@ -1,0 +1,350 @@
+{
+ "uid": "sjcyber-longo",
+ "title": "Histórico longo",
+ "timezone": "America/Sao_Paulo",
+ "refresh": "15m",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-90d",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "cliente",
+    "label": "Cliente",
+    "type": "query",
+    "datasource": {
+     "type": "postgres",
+     "uid": "sjcyber"
+    },
+    "query": "SELECT nome AS __text, id AS __value FROM clientes WHERE ativo ORDER BY nome",
+    "includeAll": true,
+    "multi": true,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    },
+    "refresh": 1
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "title": "Processador",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjlongo"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjlongo"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT to_timestamp(t.clock) AS time, h.name AS metric, t.value_avg AS value FROM trends t JOIN items i ON i.itemid=t.itemid JOIN hosts h ON h.hostid=i.hostid JOIN hosts_groups hg ON hg.hostid=h.hostid JOIN hstgrp g ON g.groupid=hg.groupid WHERE i.key_='sj.cpu' AND h.host LIKE 'sj-%' AND substring(g.name from '\\((\\d+)\\)$')::bigint IN ($cliente) AND to_timestamp(t.clock) BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "title": "Memória",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjlongo"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjlongo"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT to_timestamp(t.clock) AS time, h.name AS metric, t.value_avg AS value FROM trends t JOIN items i ON i.itemid=t.itemid JOIN hosts h ON h.hostid=i.hostid JOIN hosts_groups hg ON hg.hostid=h.hostid JOIN hstgrp g ON g.groupid=hg.groupid WHERE i.key_='sj.memoria' AND h.host LIKE 'sj-%' AND substring(g.name from '\\((\\d+)\\)$')::bigint IN ($cliente) AND to_timestamp(t.clock) BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "title": "Disco mais cheio",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjlongo"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 9,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjlongo"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT to_timestamp(t.clock) AS time, h.name AS metric, t.value_avg AS value FROM trends t JOIN items i ON i.itemid=t.itemid JOIN hosts h ON h.hostid=i.hostid JOIN hosts_groups hg ON hg.hostid=h.hostid JOIN hstgrp g ON g.groupid=hg.groupid WHERE i.key_='sj.disco' AND h.host LIKE 'sj-%' AND substring(g.name from '\\((\\d+)\\)$')::bigint IN ($cliente) AND to_timestamp(t.clock) BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "title": "Latência",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjlongo"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 9,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjlongo"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT to_timestamp(t.clock) AS time, h.name AS metric, t.value_avg AS value FROM trends t JOIN items i ON i.itemid=t.itemid JOIN hosts h ON h.hostid=i.hostid JOIN hosts_groups hg ON hg.hostid=h.hostid JOIN hstgrp g ON g.groupid=hg.groupid WHERE i.key_='sj.ms' AND h.host LIKE 'sj-%' AND substring(g.name from '\\((\\d+)\\)$')::bigint IN ($cliente) AND to_timestamp(t.clock) BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "title": "Internet: recebido",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjlongo"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjlongo"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT to_timestamp(t.clock) AS time, h.name AS metric, t.value_avg AS value FROM trends t JOIN items i ON i.itemid=t.itemid JOIN hosts h ON h.hostid=i.hostid JOIN hosts_groups hg ON hg.hostid=h.hostid JOIN hstgrp g ON g.groupid=hg.groupid WHERE i.key_='sj.rx' AND h.host LIKE 'sj-%' AND substring(g.name from '\\((\\d+)\\)$')::bigint IN ($cliente) AND to_timestamp(t.clock) BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "title": "Internet: enviado",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjlongo"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 18,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjlongo"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT to_timestamp(t.clock) AS time, h.name AS metric, t.value_avg AS value FROM trends t JOIN items i ON i.itemid=t.itemid JOIN hosts h ON h.hostid=i.hostid JOIN hosts_groups hg ON hg.hostid=h.hostid JOIN hstgrp g ON g.groupid=hg.groupid WHERE i.key_='sj.tx' AND h.host LIKE 'sj-%' AND substring(g.name from '\\((\\d+)\\)$')::bigint IN ($cliente) AND to_timestamp(t.clock) BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "title": "Disponibilidade",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjlongo"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 27,
+    "w": 24,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjlongo"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT to_timestamp(t.clock) AS time, h.name AS metric, t.value_avg AS value FROM trends t JOIN items i ON i.itemid=t.itemid JOIN hosts h ON h.hostid=i.hostid JOIN hosts_groups hg ON hg.hostid=h.hostid JOIN hstgrp g ON g.groupid=hg.groupid WHERE i.key_='sj.ok' AND h.host LIKE 'sj-%' AND substring(g.name from '\\((\\d+)\\)$')::bigint IN ($cliente) AND to_timestamp(t.clock) BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  }
+ ]
+}

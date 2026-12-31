@@ -1,0 +1,5 @@
+@php
+$n = count($valores); $max = $max ?? max(1, ceil(max([0, ...array_filter($valores, fn ($v) => $v !== null)]) * 1.1)); $d = ''; $novo = true;
+foreach ($valores as $i => $v) { if ($v === null) { $novo = true; continue; } $d .= ($novo ? 'M' : 'L').round($i / ($n - 1) * 600, 1).' '.round(120 - min($v, $max) / $max * 120, 1).($novo ? 'h.01' : ''); $novo = false; }
+@endphp
+<div><span class="sec">{{ $nome }}</span>@if($d)<div class="graf" tabindex="0" role="img" aria-label="{{ $nome }}, desde {{ $ini ?? 'há 24 horas' }}" data-unidade=" {{ $un }}" data-valores='@json($valores)' data-horas='@json($horas)' style="margin-top:8px"><svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true">@foreach([0,60,120] as $y)<line class="gr" x1="0" x2="600" y1="{{ $y }}" y2="{{ $y }}"/>@endforeach<path class="li" d="{{ $d }}"/></svg><span class="cz" hidden></span><span class="dica" hidden></span></div><div class="eixo"><span>{{ $ini ?? 'há 24 h' }}</span><span>escala 0–{{ $max }} {{ $un }}</span><span>agora</span></div>@else<p class="vazio">Sem leituras ainda.</p>@endif</div>

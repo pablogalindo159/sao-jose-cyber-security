@@ -1,0 +1,5 @@
+@extends('base')@section('titulo','Cópia da configuração')@section('corpo')
+<div class="topo"><div><h1>Configuração de {{ $c->created_at->format('d/m/Y H:i') }}</h1><span class="sec"><a href="{{ $c->dispositivo->link() }}">{{ $c->dispositivo->nome }}</a></span></div><a class="bt" href="/copias/{{ $c->id }}/baixar">Baixar</a></div>
+<div class="msg av">Este arquivo pode conter senhas e chaves. Guarde em local seguro.</div>
+@if($dif)<section class="cx"><h2>O que mudou desde {{ $ant->created_at->format('d/m/Y H:i') }}</h2><div class="dif">@foreach($dif['saiu'] as [$n,$t])<div class="menos">− {{ $n }}: {{ mb_substr($t,0,500) }}</div>@endforeach @foreach($dif['entrou'] as [$n,$t])<div class="mais">+ {{ $n }}: {{ mb_substr($t,0,500) }}</div>@endforeach @if(!$dif['saiu'] && !$dif['entrou'])<p class="vazio">Só a ordem das linhas mudou.</p>@endif</div></section>@endif
+<section class="cx"><details><summary>Ver a configuração inteira</summary><pre class="logs" style="max-height:600px">{{ mb_substr($c->conteudo,0,300000) }}</pre></details></section>@endsection

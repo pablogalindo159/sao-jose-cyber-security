@@ -1,0 +1,3 @@
+@extends('base')@section('titulo','Peer criado')@section('corpo')
+<div class="topo"><h1>{{ $nome }}</h1></div><div class="msg av">Guarde agora: por segurança, esta configuração não aparece de novo. Se perder, remova o peer e crie outro.</div>
+<section class="cx" style="max-width:640px"><p>No celular, leia o QR Code no aplicativo WireGuard. No computador, cole o texto em um túnel novo.</p><img class="qr" style="width:260px" src="{{ $qr }}" alt="QR Code da configuração"><pre>{{ $conf }}</pre><button class="bt" type="button" data-copia="{{ $conf }}">Copiar</button> <a class="bt s" href="{{ $d->link() }}">Voltar</a><p class="sec peq">O peer entra no MikroTik em até um minuto. Confira em Ações, na página do equipamento.</p></section>@endsection

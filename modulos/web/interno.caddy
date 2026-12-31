@@ -1,0 +1,6 @@
+# Só dentro do contêiner: o próprio painel confere quem pode ver os gráficos.
+http://:8000 {
+	bind 127.0.0.1
+	root * /app/public
+	php_server
+}

@@ -1,0 +1,1 @@
+@php($p=$i->lista->keyBy('numero'))<div class="portas">@for($n=1;$n<=$i->portas;$n++)@php($x=$p->get($n))<a class="{{ $x?->situacao }} {{ ($porta ?? 0)===$n?'on':'' }}" href="/q/{{ $i->codigo }}?porta={{ $n }}" title="{{ $x?->destino ?: 'Sem registro' }}">{{ $n }}</a>@endfor</div>

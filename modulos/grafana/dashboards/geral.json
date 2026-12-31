@@ -1,0 +1,332 @@
+{
+ "uid": "sjcyber-geral",
+ "title": "Agora",
+ "timezone": "America/Sao_Paulo",
+ "refresh": "1m",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-24h",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "cliente",
+    "label": "Cliente",
+    "type": "query",
+    "datasource": {
+     "type": "postgres",
+     "uid": "sjcyber"
+    },
+    "query": "SELECT nome AS __text, id AS __value FROM clientes WHERE ativo ORDER BY nome",
+    "includeAll": true,
+    "multi": true,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    },
+    "refresh": 1
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "title": "Processador",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT m.registrado_em AT TIME ZONE 'America/Sao_Paulo' AS time, coalesce(x.apelido,x.nome) AS metric, m.cpu AS value FROM metricas m JOIN maquinas x ON x.id=m.maquina_id WHERE x.cliente_id IN ($cliente) AND m.registrado_em AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "title": "Memória",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT m.registrado_em AT TIME ZONE 'America/Sao_Paulo' AS time, coalesce(x.apelido,x.nome) AS metric, m.memoria AS value FROM metricas m JOIN maquinas x ON x.id=m.maquina_id WHERE x.cliente_id IN ($cliente) AND m.registrado_em AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "title": "Disponibilidade",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 9,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT t.inicio AT TIME ZONE 'America/Sao_Paulo' AS time, d.nome AS metric, 100.0*t.ok/nullif(t.total,0) AS value FROM disponibilidade t JOIN dispositivos d ON d.id=t.dispositivo_id WHERE d.cliente_id IN ($cliente) AND t.inicio AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "title": "Latência",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 9,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT t.inicio AT TIME ZONE 'America/Sao_Paulo' AS time, d.nome AS metric, t.soma_ms/nullif(t.com_ms,0) AS value FROM disponibilidade t JOIN dispositivos d ON d.id=t.dispositivo_id WHERE d.cliente_id IN ($cliente) AND t.inicio AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "title": "Tráfego recebido",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT t.inicio AT TIME ZONE 'America/Sao_Paulo' AS time, d.nome AS metric, t.rx AS value FROM trafego t JOIN dispositivos d ON d.id=t.dispositivo_id WHERE d.cliente_id IN ($cliente) AND t.inicio AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "title": "Tráfego enviado",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 18,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT t.inicio AT TIME ZONE 'America/Sao_Paulo' AS time, d.nome AS metric, t.tx AS value FROM trafego t JOIN dispositivos d ON d.id=t.dispositivo_id WHERE d.cliente_id IN ($cliente) AND t.inicio AT TIME ZONE 'America/Sao_Paulo' BETWEEN $__timeFrom() AND $__timeTo() ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "title": "Incidentes abertos",
+   "type": "table",
+   "datasource": {
+    "type": "postgres",
+    "uid": "sjcyber"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 27,
+    "w": 24,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "sjcyber"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT i.aberto_em AT TIME ZONE 'America/Sao_Paulo' AS \"Aberto em\", c.nome AS \"Cliente\", i.titulo AS \"Incidente\", i.severidade AS \"Severidade\" FROM incidentes i JOIN clientes c ON c.id=i.cliente_id WHERE i.resolvido_em IS NULL AND i.cliente_id IN ($cliente) ORDER BY i.aberto_em DESC LIMIT 100"
+    }
+   ]
+  }
+ ]
+}

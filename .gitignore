@@ -1,0 +1,7 @@
+.env
+backups/
+client/saida/
+client/chaves/
+client/extras/
+client/vendor/
+painel/instaladores/*.tmp

@@ -1,0 +1,28 @@
+<?php
+
+use App\Http\Controllers\AgenteController;
+use App\Http\Controllers\ArquivoController;
+use App\Http\Controllers\BloqueioController;
+use App\Http\Controllers\IntegracaoController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('ativar', [AgenteController::class, 'ativar'])->middleware('throttle:ativacao');
+
+Route::middleware(['throttle:agente', 'agente'])->group(function () {
+    Route::post('status', [AgenteController::class, 'status']);
+    Route::post('resultado', [AgenteController::class, 'resultado']);
+    Route::post('inventario', [AgenteController::class, 'inventario']);
+    Route::post('dns/config', [BloqueioController::class, 'configuracao']);
+    Route::get('dns/listas/{hash}', [BloqueioController::class, 'lista'])->where('hash', '[a-f0-9]{64}');
+    Route::post('dns/registros', [BloqueioController::class, 'registros']);
+    Route::post('arquivos', [ArquivoController::class, 'receber']);
+    Route::post('desativar', [AgenteController::class, 'desativar']);
+});
+
+Route::prefix('integracao')->middleware(['throttle:120,1', 'integracao'])->group(function () {
+    Route::put('clientes/{codigo}', [IntegracaoController::class, 'salvarCliente']);
+    Route::get('clientes/{codigo}/uso', [IntegracaoController::class, 'uso']);
+    Route::get('incidentes', [IntegracaoController::class, 'incidentes']);
+    Route::post('incidentes', [IntegracaoController::class, 'abrir']);
+    Route::put('incidentes/{incidente}/os', [IntegracaoController::class, 'vincularOs']);
+});

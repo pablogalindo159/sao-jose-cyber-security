@@ -1,0 +1,4 @@
+@extends('base')@section('titulo','Inteligência artificial')@section('corpo')
+<div class="topo"><h1>Inteligência artificial</h1>@if($ligada)@can('operar')<form method="post" action="/ia">@csrf<button class="bt">Analisar situação atual</button></form>@endcan @endif</div>
+@if(!$ligada)<section class="cx"><p>A IA está desligada. Para ativar, um administrador cadastra a chave da API da Anthropic em <a href="/configuracoes#ia">Configurações</a>. O uso é cobrado pela Anthropic conforme o consumo.</p></section>@else<p class="sec">Resume alertas, aponta padrões e sugere o que ver primeiro. Também dá para analisar um caso só, na página do incidente. A IA não executa ações.</p>@endif
+@foreach($analises as $a)<section class="cx"><h2>{{ $a->titulo }}<small>{{ $a->autor?->name }}</small></h2><div class="txt">{{ $a->texto }}</div></section>@endforeach {{ $analises->links() }}@endsection

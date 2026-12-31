@@ -1,0 +1,2 @@
+@extends('base')@section('titulo','Busca')@section('corpo')
+<div class="topo"><h1>{{ $q === '' ? 'Busca' : 'Resultados para “'.$q.'”' }}</h1></div><section class="cx">@if(!$res)<p class="vazio">{{ $q === '' ? 'Digite um nome ou IP na barra do topo.' : 'Nada encontrado.' }}</p>@else<div class="rola"><table><tbody>@foreach($res as [$t,$n,$x,$l])<tr><td class="sec">{{ $t }}</td><td><a href="{{ $l }}">{{ $n }}</a></td><td class="sec">{{ $x }}</td></tr>@endforeach</tbody></table></div>@endif</section>@endsection

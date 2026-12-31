@@ -1,0 +1,36 @@
+﻿SÃO JOSÉ CYBER SECURITY
+Informática São José - (41) 3283-0558
+
+Este programa monitora o computador para prestar o serviço contratado pela empresa ou pessoa responsável por ele.
+
+O QUE É ENVIADO
+- Nome, modelo, número de série e sistema do computador
+- Uso de processador, memória e discos, temperatura e tempo ligado
+- Endereços de rede, programas instalados e estado de serviços
+- Situação do antivírus e do firewall
+- Atualizações do sistema pendentes
+- Eventos de segurança: senhas erradas (usuário e IP de origem, nunca a senha), acessos remotos, novos usuários e administradores, ameaças encontradas
+- Nome e estado das máquinas virtuais, se houver
+- Se este computador foi escolhido para vigiar a rede: dispositivos conectados a ela e dados de roteadores, câmeras e impressoras cadastrados
+
+ACESSO REMOTO
+Se o acesso remoto (programa RustDesk) estiver instalado, a equipe da Informática São José pode se conectar para prestar suporte. Cada acesso usa uma senha nova e fica registrado.
+
+O QUE NÃO É ENVIADO
+- Conteúdo de arquivos, e-mails ou mensagens
+- Senhas
+- Histórico de navegação, com a exceção abaixo
+
+Os dados seguem por conexão protegida para o painel da Informática São José.
+
+Prossiga somente se o responsável pelo computador autorizou a instalação. Para remover, use "Aplicativos instalados" do Windows.
+
+BLOQUEIO DE SITES (só quando contratado)
+Em redes com esse serviço, os sites bloqueados que cada aparelho tentou abrir são registrados. O registro de todos os sites só é ligado depois que a empresa avisa os funcionários por escrito.
+
+REGISTRO DE ARQUIVOS (só quando contratado)
+Nas pastas escolhidas pela empresa, o programa registra quem apagou, alterou ou renomeou cada arquivo, de qual computador e quando. O nome do arquivo é enviado; o conteúdo, nunca.
+
+PROTEÇÃO AUTOMÁTICA (só quando contratada)
+Para conter ataques e ransomware, o programa pode bloquear um endereço, corrigir uma configuração insegura ou tirar este computador da rede até a nossa equipe avaliar. Ele cria arquivos chamados "nao_apagar_protecao_sj" nas pastas protegidas: não apague. O conteúdo dos seus documentos não é enviado.
+Se o computador ficar sem rede, ligue: (41) 3283-0558.

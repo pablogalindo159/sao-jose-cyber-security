@@ -1,0 +1,3 @@
+@extends('base')@section('titulo','Conta')@section('corpo')
+<div class="topo"><div><h1>{{ auth()->user()->name }}</h1><span class="sec">{{ \App\Models\User::PAPEIS[auth()->user()->papel] }}</span></div></div>
+<form class="cx" method="post" action="/conta/senha" style="max-width:460px">@csrf<h2>Trocar senha</h2><label>Senha atual<input type="password" name="senha_atual" autocomplete="current-password" required></label><label>Nova senha<input type="password" name="password" autocomplete="new-password" minlength="10" required></label><label>Repita a nova senha<input type="password" name="password_confirmation" autocomplete="new-password" required></label><button class="bt">Trocar senha</button></form>@endsection

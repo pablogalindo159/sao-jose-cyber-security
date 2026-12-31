@@ -1,0 +1,59 @@
+name: Testes
+on:
+  push: {branches: [main]}
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: testes, cancel-in-progress: true}
+jobs:
+  segredos:
+    name: Nenhum segredo no repositório
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          ! git ls-files | grep -E '(^|/)\.env$|assinatura\.privada|\.pem$|id_ed25519$|backups/'
+          ! git grep -lE 'BEGIN [A-Z ]*PRIVATE KEY'
+  painel:
+    name: Painel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.3', extensions: 'intl, zip, gd, pdo_sqlite, sodium'}
+      - working-directory: painel
+        run: composer install --no-interaction --prefer-dist && cp .env.example .env && php artisan key:generate --force && php vendor/bin/phpunit
+  app:
+    name: App
+    strategy: {fail-fast: false, matrix: {os: [ubuntu-latest, windows-latest]}}
+    runs-on: ${{ matrix.os }}
+    defaults: {run: {working-directory: client, shell: bash}}
+    env: {SJ_WINDOWS_REAL: '1'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: client/go.mod, cache-dependency-path: client/go.sum}
+      - run: go vet . && go test -v . 2>&1 | grep -E '^(---|===|ok|FAIL|panic|    )' ; exit ${PIPESTATUS[0]}
+  servidor:
+    name: Instalação com Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Liga o painel atrás de um proxy
+        run: |
+          sed -e "s#^APP_URL=.*#APP_URL=https://teste.local#" -e "s#^APP_KEY=.*#APP_KEY=base64:$(openssl rand -base64 32)#" -e "s#^DB_PASSWORD=.*#DB_PASSWORD=$(openssl rand -hex 24)#" painel/.env.example > .env
+          printf 'DOMINIO=teste.local\nSJ_ATRAS_DO_NGINX=1\nSJ_SERVIDOR=:80\nSJ_PORTA_HTTP=127.0.0.1:8090\nSJ_PORTA_HTTPS=127.0.0.1:8091\nSJ_PROXIES=172.16.0.0/12,192.168.0.0/16\n' >> .env
+          docker compose up -d --build
+          for i in $(seq 60); do docker compose exec -T web php artisan migrate:status >/dev/null 2>&1 && break; sleep 3; done
+          curl -fsS -H 'Host: teste.local' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8090/entrar | grep -q 'name="password"'
+          curl -fsS -o /dev/null http://127.0.0.1:8090/baixar/SJCyberSetup.exe
+      - name: Zabbix e Grafana
+        run: |
+          ./modulos.sh zabbix
+          ./modulos.sh grafana
+          docker compose exec -T tarefas php artisan sj:zabbix
+          for i in $(seq 40); do docker compose exec -T web curl -fsS http://grafana:3000/api/health && break; sleep 3; done
+          curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' -H 'Host: teste.local' http://127.0.0.1:8090/motor-graficos/ | grep '^302 .*/entrar'
+      - name: Cópia de segurança
+        run: ./backup.sh && ls -l backups
+      - if: always()
+        run: docker compose --profile '*' ps; docker compose --profile '*' logs --tail 80
