@@ -5,7 +5,7 @@ a{color:var(--acao);text-decoration:none}a:hover{text-decoration:underline}:focu
 .casca{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
 .ic{width:20px;height:20px;flex:none}.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .lat{background:var(--lat);border-right:1px solid var(--linha);padding:0 8px 20px}
-.marca{display:block;padding:6px 8px 14px;margin-bottom:12px;border-bottom:1px solid var(--linha)}.marca img,.placa{display:block;width:100%;height:auto;background:#fff;border-radius:10px;padding:10px 12px}.placa{padding:16px 20px;margin-bottom:18px}.titulo:hover{text-decoration:none}
+.marca{display:block;padding:6px 8px 14px;margin-bottom:12px;border-bottom:1px solid var(--linha)}.marca img,.placa{display:block;width:100%;height:auto}.placa{padding:0 10px;margin-bottom:20px}.soprint{display:none}@media print{.soprint{display:block}.nprint{display:none!important}}.titulo:hover{text-decoration:none}
 .lat a.item{display:flex;gap:13px;align-items:center;color:var(--lat-t);padding:9px 14px;border-radius:7px;margin-bottom:3px}.lat a.item:hover{background:#ffffff0d;text-decoration:none}.lat a.item.on{background:#134a8e;color:#fff;font-weight:600}
 header{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--linha);background:var(--lat)}
 .titulo{display:flex;gap:12px;align-items:center;color:var(--tinta);margin-right:auto;line-height:1.2}.titulo img{width:40px}.titulo b{font-size:21px;font-weight:650;display:block}.titulo small,.nm small{display:block;color:var(--sec);font-size:13px;font-weight:400}
