@@ -7,10 +7,24 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 )
+
+// Nome do acesso remoto com a nossa marca (RustDesk gerado com outro nome).
+// O nome define a pasta e o executável, então muda junto com o instalador.
+const nomeRemoto = "InfoSaoJoseRemoto"
+
+// Prefere o programa com a nossa marca; sem ele, usa o RustDesk comum.
+func escolherRemoto(programas string) string {
+	p := filepath.Join(programas, nomeRemoto, nomeRemoto+".exe")
+	if _, err := os.Stat(p); err == nil {
+		return p
+	}
+	return filepath.Join(programas, "RustDesk", "rustdesk.exe")
+}
 
 type ConfRustDesk struct {
 	Host string `json:"host"`
@@ -20,7 +34,7 @@ type ConfRustDesk struct {
 func rustdesk(a ...string) (string, error) {
 	p := caminhoRustDesk()
 	if _, err := os.Stat(p); err != nil {
-		return "", errors.New("o RustDesk não está instalado nesta máquina")
+		return "", errors.New("o acesso remoto não está instalado nesta máquina")
 	}
 	ctx, f := context.WithTimeout(context.Background(), 25*time.Second)
 	defer f()
@@ -65,6 +79,17 @@ func senhaRustDesk(s string) error {
 	if !reSenhaRemota.MatchString(s) {
 		return errors.New("senha inválida")
 	}
-	_, err := rustdesk("--password", s)
-	return err
+	r, err := rustdesk("--password", s)
+	if err != nil {
+		return err
+	}
+	return respostaSenha(r)
+}
+
+// Ele termina sem erro mesmo quando recusa a troca: o motivo vem só no texto.
+func respostaSenha(r string) error {
+	if r == "" || strings.Contains(r, "Done!") {
+		return nil
+	}
+	return errors.New("o acesso remoto não aceitou a senha: " + r)
 }

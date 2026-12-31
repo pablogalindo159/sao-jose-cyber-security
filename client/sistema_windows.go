@@ -283,7 +283,7 @@ func caminhoRustDesk() string {
 	if err != nil {
 		d = `C:\Program Files`
 	}
-	return filepath.Join(d, "RustDesk", "rustdesk.exe")
+	return escolherRemoto(d)
 }
 
 func inventario() Inventario {

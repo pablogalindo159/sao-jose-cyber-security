@@ -1,3 +1,5 @@
+; Nome do acesso remoto com a nossa marca: o mesmo de nomeRemoto em acesso.go.
+!define REMOTO "InfoSaoJoseRemoto"
 Unicode true
 Target amd64-unicode
 !include MUI2.nsh
@@ -175,25 +177,36 @@ Section
     SetErrorLevel 4
   ${EndIf}
 
-  ; Acesso remoto: embutido na compilação (extras\rustdesk.exe) ou ao lado do instalador.
+  ; Acesso remoto: embutido na compilação (pasta extras) ou ao lado do instalador.
+  ; $3 = programa a instalar, $4 = caminho sem ".exe" onde ele fica depois.
   StrCpy $3 ""
-!if /FileExists "..\extras\rustdesk.exe"
+!if /FileExists "..\extras\${REMOTO}.exe"
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\${REMOTO}.exe" "..\extras\${REMOTO}.exe"
+  StrCpy $3 "$PLUGINSDIR\${REMOTO}.exe"
+  StrCpy $4 "$PROGRAMFILES64\${REMOTO}\${REMOTO}"
+!else if /FileExists "..\extras\rustdesk.exe"
   InitPluginsDir
   File "/oname=$PLUGINSDIR\rustdesk.exe" "..\extras\rustdesk.exe"
   StrCpy $3 "$PLUGINSDIR\rustdesk.exe"
+  StrCpy $4 "$PROGRAMFILES64\RustDesk\rustdesk"
 !else
-  ${If} ${FileExists} "$EXEDIR\rustdesk.exe"
+  ${If} ${FileExists} "$EXEDIR\${REMOTO}.exe"
+    StrCpy $3 "$EXEDIR\${REMOTO}.exe"
+    StrCpy $4 "$PROGRAMFILES64\${REMOTO}\${REMOTO}"
+  ${ElseIf} ${FileExists} "$EXEDIR\rustdesk.exe"
     StrCpy $3 "$EXEDIR\rustdesk.exe"
+    StrCpy $4 "$PROGRAMFILES64\RustDesk\rustdesk"
   ${EndIf}
 !endif
   ${If} $3 != ""
-  ${AndIfNot} ${FileExists} "$PROGRAMFILES64\RustDesk\rustdesk.exe"
+  ${AndIfNot} ${FileExists} "$4.exe"
     DetailPrint "Instalando o acesso remoto..."
     nsExec::Exec /TIMEOUT=120000 '"$3" --silent-install'
     Pop $0
     Sleep 8000
-    ${If} ${FileExists} "$PROGRAMFILES64\RustDesk\rustdesk.exe"
-      nsExec::Exec /TIMEOUT=60000 '"$PROGRAMFILES64\RustDesk\rustdesk.exe" --install-service'
+    ${If} ${FileExists} "$4.exe"
+      nsExec::Exec /TIMEOUT=60000 '"$4.exe" --install-service'
       Pop $0
     ${EndIf}
   ${EndIf}

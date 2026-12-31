@@ -1,11 +1,11 @@
 #!/bin/sh
 # Gera e assina os instaladores em ../painel/instaladores.
 # Uso: ./compilar.sh https://endereco-do-painel
-# Precisa de: Go 1.24+ e nsis. Para embutir o acesso remoto, ponha extras/rustdesk.exe.
+# Precisa de: Go 1.24+ e nsis. Para embutir o acesso remoto, ponha extras/InfoSaoJoseRemoto.exe (ou rustdesk.exe).
 set -eu
 cd "$(dirname "$0")"
 SERV="${1:-}"
-V=1.6.2
+V=1.6.3
 D=../painel/instaladores
 mkdir -p saida "$D"
 PUB=$(go run ./ferramentas/assinar)

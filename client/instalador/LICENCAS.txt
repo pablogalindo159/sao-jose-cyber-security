@@ -113,5 +113,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 === RustDesk ===
-O acesso remoto usa o RustDesk, programa separado, sem modificação, sob a licença AGPL-3.0.
+O acesso remoto usa o RustDesk, programa separado, sob a licença AGPL-3.0.
+A versão InfoSaoJoseRemoto é o RustDesk com nome, ícone e configuração alterados pelo gerador RDGen.
 Código-fonte e licença: https://github.com/rustdesk/rustdesk
+Alterações aplicadas: https://github.com/bryangerlach/rdgen

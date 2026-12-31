@@ -1,20 +1,20 @@
 {
   "linux-amd64": {
     "arquivo": "sjcyber-linux-amd64",
-    "assinatura": "hPvggmoWMKmrzBklCLMYmorPNWWHXkz8r2v9vTCJssAX13qKdbcX9PjvPhjuyR9u/vGt3mGusvRDNix9GksdAA==",
-    "sha256": "1b64f721a39276e32d12f86344aa06f7ea0e19bb1b5936f54425fba07552d2b8",
-    "versao": "1.6.2"
+    "assinatura": "/0cgbKzBzQisIANOD0d28nvKnnwLpk+af0Yyrn8fdIBNsthOupRTwgXfPANyjT9U30EoSsuwopJIi4NR1qMFDw==",
+    "sha256": "f00548f7a11eab37a0d34436ad7a6efdd5778f3933310b678a515330581853ae",
+    "versao": "1.6.3"
   },
   "linux-arm64": {
     "arquivo": "sjcyber-linux-arm64",
-    "assinatura": "r9N7OtDx6NUXWdVgGbrxwhoeAoWYefhCUeMFbbn2i6ZdZsTDXF54+ZF20rBaaclEyaZD8mwRqRRmCOqtefxJDA==",
-    "sha256": "e4a77a1adfc20184092830996b0abbb0e4d88f09816c03621a0650dc3d384e9e",
-    "versao": "1.6.2"
+    "assinatura": "hU27xLjN6cJwbszvG+IQOfaNDb42Q1m1MJiVLEegcbaw7trGHtl3HPnFPk9WWWLfoBs0Gk6lKTZit1yZup5fBg==",
+    "sha256": "81fda96c49fcc2b7eaf38222197540560d9dff01a46f0abc7f94ae494d4e1edf",
+    "versao": "1.6.3"
   },
   "windows-amd64": {
     "arquivo": "sjcyber.exe",
-    "assinatura": "hJDm7nbFU9rCItCfi1Ta2+eFawBth5GCanSc/8iKBz1ZOelJ/Is6Ds8jfRE9yijoWugDhTA60a+tNTTI5y/2AQ==",
-    "sha256": "18678a3c95b7b36a0be9fd23130bedaa02737c2a9a4f279c030e59a331871145",
-    "versao": "1.6.2"
+    "assinatura": "xZm+S4MpJHQWJMisehOPJpDbyqkO6y992N0KHFNjuzTrGcjK5dB0jrtlRG2BcMb7+n8Z8pD+gZkUNiJ6pXzvCg==",
+    "sha256": "0ecea453bf4002962e6cce9fcd8f12f7090e91201bafeac8b3c9110180519942",
+    "versao": "1.6.3"
   }
 }

@@ -183,7 +183,7 @@ Sem HTTPS no painel, as senhas dos equipamentos não são entregues ao app e a l
 
 ## Acesso remoto dentro do instalador
 
-Baixe o `rustdesk.exe` (64 bits) do site oficial e deixe na mesma pasta do `SJCyberSetup.exe`: ele instala junto. Para embutir em um arquivo só, coloque em `client/extras/` e recompile.
+Use o `InfoSaoJoseRemoto.exe` (RustDesk gerado com esse nome exato) ou o `rustdesk.exe` (64 bits) do site oficial. Deixe na mesma pasta do `SJCyberSetup.exe`: ele instala junto. Para embutir em um arquivo só, coloque em `client/extras/` e recompile.
 
 ## Manter
 
