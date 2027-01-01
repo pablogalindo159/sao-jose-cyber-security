@@ -5,8 +5,11 @@ import (
 	"encoding/base64"
 	"fmt"
 	"image"
+	"image/color"
 	"image/png"
+	"maps"
 	"os"
+	"slices"
 	"testing"
 	"unsafe"
 )
@@ -31,11 +34,27 @@ func fotografarJanela(t *testing.T) {
 	_, _, _ = pUsaObjeto.Call(tela, h)
 	_, _, _ = user32.NewProc("PrintWindow").Call(infoAberta, tela, 2)
 	b := unsafe.Slice((*byte)(p), int(l*a*4))
-	m := image.NewNRGBA(image.Rect(0, 0, int(l), int(a)))
+	conta := map[color.RGBA]int{}
+	px := func(i int) color.RGBA { return color.RGBA{b[i+2] & 0xF0, b[i+1] & 0xF0, b[i] & 0xF0, 255} }
 	for i := 0; i < len(b); i += 4 {
-		m.Pix[i], m.Pix[i+1], m.Pix[i+2], m.Pix[i+3] = b[i+2]&0xF8, b[i+1]&0xF8, b[i]&0xF8, 255
+		conta[px(i)]++
+	}
+	cores := slices.SortedFunc(maps.Keys(conta), func(x, y color.RGBA) int { return conta[y] - conta[x] })
+	pal := color.Palette{}
+	for _, c := range cores[:min(len(cores), 32)] {
+		pal = append(pal, c)
+	}
+	m := image.NewPaletted(image.Rect(0, 0, int(l), int(a)), pal)
+	for i := 0; i < len(b); i += 4 {
+		m.Pix[i/4] = uint8(pal.Index(px(i)))
 	}
 	var s bytes.Buffer
 	_ = (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&s, m)
-	fmt.Printf("\n::notice::FOTO%s\n", base64.StdEncoding.EncodeToString(s.Bytes()))
+	// O GitHub corta cada aviso em 4096 letras.
+	x := base64.StdEncoding.EncodeToString(s.Bytes())
+	for n := 0; len(x) > 0; n++ {
+		k := min(len(x), 3900)
+		fmt.Printf("\n::notice::FOTO%02d%s\n", n, x[:k])
+		x = x[k:]
+	}
 }
