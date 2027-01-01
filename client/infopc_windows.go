@@ -66,7 +66,7 @@ var (
 
 const (
 	botaoWhats, botaoCopiar, botaoFechar = 101, 102, 2 // 2 é o código do Esc
-	larguraInfo                          = 448
+	larguraInfo                          = 480
 )
 
 type ret struct{ e, t, d, b int32 }
@@ -98,6 +98,7 @@ func dadosDoComputador() []linhaInfo {
 	nome, _ := os.Hostname()
 	l := []linhaInfo{{"Nome do computador", nome}, {"Usuário", os.Getenv("USERNAME")}, {"IP", ipPrincipal()}}
 	_, so := sistema()
+	so, _, _ = strings.Cut(so, " (") // o número da compilação só interessa ao painel
 	l = append(l, linhaInfo{"Windows", so}, linhaInfo{"Memória", tamanhoGB(memoria().total)})
 	ds := discos()
 	for i, d := range ds {
@@ -356,9 +357,9 @@ func mostrarInfo(linhas []linhaInfo) error {
 		infoRotulos[filho("STATIC", v.nome, 0x80, m, y, escala(150), escala(22), 0, normal)] = true
 		filho("STATIC", v.valor, 0x80|0x4000, m+escala(156), y, escala(larguraInfo-44-156), escala(22), 0, forte)
 	}
-	whats := filho("BUTTON", "Chamar no WhatsApp", 0x1000B, m, yBotoes, escala(178), escala(38), botaoWhats, forte)
-	filho("BUTTON", "Copiar tudo", 0x1000B, m+escala(188), yBotoes, escala(118), escala(38), botaoCopiar, normal)
-	filho("BUTTON", "Fechar", 0x1000B, m+escala(316), yBotoes, escala(88), escala(38), botaoFechar, normal)
+	whats := filho("BUTTON", "Chamar no WhatsApp", 0x1000B, m, yBotoes, escala(196), escala(38), botaoWhats, forte)
+	filho("BUTTON", "Copiar tudo", 0x1000B, m+escala(206), yBotoes, escala(126), escala(38), botaoCopiar, normal)
+	filho("BUTTON", "Fechar", 0x1000B, m+escala(342), yBotoes, escala(94), escala(38), botaoFechar, normal)
 	_, _, _ = pMostra.Call(infoAberta, 5)
 	_, _, _ = pSetForeground.Call(infoAberta)
 	_, _, _ = pDaFoco.Call(whats)
