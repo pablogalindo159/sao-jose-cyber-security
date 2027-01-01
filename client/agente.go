@@ -42,6 +42,7 @@ type Status struct {
 	DNS         *EstadoDNS      `json:"dns,omitempty"`
 	Protecao    *EstadoProtecao `json:"protecao,omitempty"`
 	Arquivos    *EstadoArquivos `json:"arquivos,omitempty"`
+	Trafego     *Trafego        `json:"trafego,omitempty"`
 }
 
 type Rede struct {
@@ -156,6 +157,8 @@ func rodar(ctx context.Context) error {
 	var acesso string
 	desde := time.Now()
 	antes := temposCPU()
+	var rede medidorRede
+	rede.medir(contadoresRede(), time.Now())
 	if !espera(ctx, 3*time.Second) {
 		return nil
 	}
@@ -166,6 +169,7 @@ func rodar(ctx context.Context) error {
 		agora := temposCPU()
 		s := coletarStatus(usoCPU(antes, agora))
 		antes = agora
+		s.Trafego = rede.medir(contadoresRede(), time.Now())
 		lento := intLento
 		if protegida {
 			// Com a resposta automática ligada, os registros de ataque são lidos mais vezes.

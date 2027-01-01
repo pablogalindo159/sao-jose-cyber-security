@@ -46,6 +46,7 @@ Route::middleware(['auth', '2fa'])->group(function () {
 
     Route::get('clientes', [ClienteController::class, 'index']);
     Route::get('clientes/{cliente}', [ClienteController::class, 'show'])->whereNumber('cliente');
+    Route::get('clientes/{cliente}/rede', [ClienteController::class, 'rede'])->whereNumber('cliente');
     Route::get('maquinas', [MaquinaController::class, 'index']);
     Route::get('maquinas/{maquina}', [MaquinaController::class, 'show'])->whereUuid('maquina');
     Route::get('dispositivos', [DispositivoController::class, 'index']);

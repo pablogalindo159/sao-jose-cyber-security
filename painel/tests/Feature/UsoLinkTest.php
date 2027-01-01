@@ -39,6 +39,37 @@ class UsoLinkTest extends TestCase
         }
     }
 
+    public function test_alerta_e_lista_dizem_qual_computador_usa_mais(): void
+    {
+        config(['sj.intervalo_status' => 60]);
+        $c = $this->d->cliente;
+        $srv = Maquina::sole();
+        $novo = fn (string $n, string $h) => Maquina::forceCreate(['uuid' => (string) str()->uuid(), 'cliente_id' => $c->id, 'identificador' => str_repeat($h, 64), 'token_hash' => str_repeat($h, 64), 'nome' => $n, 'tipo' => 'estacao', 'sistema' => 'windows', 'versao_app' => '1.10.0', 'visto_em' => now()]);
+        $caixa = $novo('CAIXA-01', 'c');
+        $velho = $novo('ANTIGO', 'd');
+        $outro = Cliente::create(['nome' => 'B', 'autorizado_em' => now(), 'ativo' => true]);
+        $alheio = Maquina::forceCreate(['uuid' => (string) str()->uuid(), 'cliente_id' => $outro->id, 'identificador' => str_repeat('e', 64), 'token_hash' => str_repeat('e', 64), 'nome' => 'DE-OUTRO', 'tipo' => 'estacao', 'sistema' => 'windows', 'versao_app' => '1.10.0', 'visto_em' => now()]);
+        foreach (range(1, 62) as $i) {
+            $b = ['cpu' => 1, 'memoria' => 1, 'disco' => 1, 'registrado_em' => now()->subMinutes($i)];
+            $srv->metricas()->create($b + ['rx' => 12e6, 'tx' => 80e6]);
+            $caixa->metricas()->create($b + ['rx' => 250e6, 'tx' => 0.2e6]);
+            $velho->metricas()->create($b);
+            $alheio->metricas()->create($b + ['rx' => 900e6, 'tx' => 1e6]);
+        }
+        $this->uso('2027-01-20 14:00', '2027-01-20 15:00', 290);
+        $this->artisan('sj:links');
+        $this->assertSame('Link cheio há mais de 1 hora: download em 97% do contratado. Mais usavam: CAIXA-01 (250 Mbps) e SRV (12 Mbps)', Incidente::sole()->titulo);
+
+        $u = User::create(['name' => 'V', 'email' => 'v@x.com', 'password' => 'senha12345', 'papel' => 'visualizador', 'ativo' => true]);
+        $u->forceFill(['totp_segredo' => 'JBSWY3DPEHPK3PXP', 'totp_confirmado_em' => now()])->save();
+        $this->actingAs($u)->withSession(['2fa_ok' => $u->id]);
+        $this->get("/clientes/{$c->id}/rede?periodo=hora")->assertOk()->assertSeeInOrder(['CAIXA-01', '250 Mbps', '0,2 Mbps', '117,3 GB', 'SRV', '12 Mbps', '80 Mbps'])->assertDontSee('DE-OUTRO')->assertSee('1 computador com o app ficou');
+        $this->get("/clientes/{$c->id}/rede?periodo=ano")->assertSessionHasErrors('periodo');
+        $this->get("/clientes/{$c->id}")->assertOk()->assertSeeInOrder(['Quem mais usa a rede agora', 'CAIXA-01']);
+        $this->get($caixa->link())->assertOk()->assertSee('Rede: download');
+        $this->get($velho->link())->assertOk()->assertDontSee('Rede: download');
+    }
+
     public function test_pico_nao_avisa_uma_hora_cheia_avisa(): void
     {
         $this->uso('2027-01-20 14:00', '2027-01-20 15:00', 290);

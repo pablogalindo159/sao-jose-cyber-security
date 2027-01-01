@@ -97,19 +97,27 @@ class MaquinaController extends Controller
         $fim = intdiv(now()->timestamp, 600) * 600;
         $ini = $fim - 143 * 600;
         $soma = [];
-        foreach ($m->metricas()->where('registrado_em', '>=', now()->setTimestamp($ini))->toBase()->get(['cpu', 'memoria', 'disco', 'registrado_em']) as $x) {
+        foreach ($m->metricas()->where('registrado_em', '>=', now()->setTimestamp($ini))->toBase()->get(['cpu', 'memoria', 'disco', 'rx', 'tx', 'registrado_em']) as $x) {
             $b = intdiv(strtotime($x->registrado_em), 600) * 600;
-            $soma[$b] ??= [0, 0, 0, 0];
+            $soma[$b] ??= [0, 0, 0, 0, 0, 0, 0];
             $soma[$b][0]++;
             $soma[$b][1] += $x->cpu;
             $soma[$b][2] += $x->memoria;
             $soma[$b][3] += $x->disco;
+            if ($x->rx !== null) {
+                $soma[$b][4]++;
+                $soma[$b][5] += $x->rx / 1e6;
+                $soma[$b][6] += $x->tx / 1e6;
+            }
         }
-        $s = ['hora' => [], 'cpu' => [], 'memoria' => [], 'disco' => []];
+        $s = ['hora' => [], 'cpu' => [], 'memoria' => [], 'disco' => [], 'rx' => [], 'tx' => []];
         for ($t = $ini; $t <= $fim; $t += 600) {
             $s['hora'][] = date('H:i', $t);
             foreach (['cpu', 'memoria', 'disco'] as $i => $k) {
                 $s[$k][] = isset($soma[$t]) ? round($soma[$t][$i + 1] / $soma[$t][0], 1) : null;
+            }
+            foreach (['rx' => 5, 'tx' => 6] as $k => $i) {
+                $s[$k][] = ! empty($soma[$t][4]) ? round($soma[$t][$i] / $soma[$t][4], 2) : null;
             }
         }
 

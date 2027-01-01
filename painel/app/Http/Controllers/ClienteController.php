@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Auditoria;
 use App\Models\Cliente;
 use App\Models\CodigoAtivacao;
+use App\Services\RedePorPc;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -22,15 +23,31 @@ class ClienteController extends Controller
         ]);
     }
 
-    public function show(Cliente $cliente)
+    public function show(Cliente $cliente, RedePorPc $rede)
     {
         return view('clientes.show', [
             'cliente' => $cliente,
+            'rede' => $rede->ranking($cliente->id, now()->subMinutes(10), now()->addMinute())->take(5),
             'contrato' => $cliente->contratos()->with('plano')->where('ativo', true)->first(),
             'unidades' => $cliente->unidades()->orderBy('nome')->get(),
             'dispositivos' => $cliente->dispositivos()->with('unidade')->orderBy('nome')->get(),
             'maquinas' => $cliente->maquinas()->with('unidade')->whereNull('desvinculada_em')->orderBy('nome')->get(),
             'codigos' => $cliente->codigos()->with('unidade')->latest('id')->limit(10)->get(),
+        ]);
+    }
+
+    private const PERIODOS = ['agora' => ['Últimos 10 minutos', 10], 'hora' => ['Última hora', 60], 'dia' => ['Últimas 24 horas', 1440], 'semana' => ['Últimos 7 dias', 10080]];
+
+    public function rede(Request $r, Cliente $cliente, RedePorPc $rede)
+    {
+        $d = $r->validate(['periodo' => ['nullable', Rule::in(array_keys(self::PERIODOS))], 'unidade' => ['nullable', 'integer', Rule::exists('unidades', 'id')->where('cliente_id', $cliente->id)]]);
+        $p = $d['periodo'] ?? 'agora';
+        $un = isset($d['unidade']) ? (int) $d['unidade'] : null;
+        $l = $rede->ranking($cliente->id, now()->subMinutes(self::PERIODOS[$p][1]), now()->addMinute(), $un);
+
+        return view('clientes.rede', [
+            'cliente' => $cliente, 'p' => $p, 'un' => $un, 'periodos' => self::PERIODOS, 'l' => $l, 'unidades' => $cliente->unidades()->orderBy('nome')->get(),
+            'sem' => $cliente->maquinas()->whereNull('desvinculada_em')->when($un, fn ($q) => $q->where('unidade_id', $un))->count() - $l->count(),
         ]);
     }
 

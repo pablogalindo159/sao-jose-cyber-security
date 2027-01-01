@@ -17,7 +17,7 @@ class UsoLink
         'sem dados' => ['Medindo', ''],
     ];
 
-    public function __construct(private Avaliador $avaliador) {}
+    public function __construct(private Avaliador $avaliador, private RedePorPc $pcs) {}
 
     /** Faixas de 10 minutos em % do contratado: [início => [download, upload]]. */
     private function faixas(Dispositivo $d, CarbonInterface $de, CarbonInterface $ate): array
@@ -93,12 +93,14 @@ class UsoLink
         $c = config('sj.link');
         $fim = intdiv(now()->timestamp, 600) * 600;
         $this->vigiados()->each(function (Dispositivo $d) use ($c, $fim) {
-            $f = $this->faixas($d, Carbon::createFromTimestamp($fim - 3600, config('app.timezone')), Carbon::createFromTimestamp($fim, config('app.timezone')));
+            $de = Carbon::createFromTimestamp($fim - 3600, config('app.timezone'));
+            $ate = Carbon::createFromTimestamp($fim, config('app.timezone'));
+            $f = $this->faixas($d, $de, $ate);
             foreach (['download', 'upload'] as $n => $nome) {
                 $v = array_column($f, $n);
                 $ult = array_slice($v, -3);
                 if (count($v) === 6 && min($v) >= $c['cheio']) {
-                    $this->avaliador->abrir($d, 'link_'.$nome, 'media', "Link cheio há mais de 1 hora: $nome em ".round(array_sum($v) / 6).'% do contratado');
+                    $this->avaliador->abrir($d, 'link_'.$nome, 'media', "Link cheio há mais de 1 hora: $nome em ".round(array_sum($v) / 6).'% do contratado'.$this->pcs->culpados($d, $nome === 'download' ? 'rx' : 'tx', $de, $ate));
                 } elseif (count($ult) === 3 && max($ult) < $c['normal']) {
                     $this->avaliador->resolver($d, 'link_'.$nome);
                 }

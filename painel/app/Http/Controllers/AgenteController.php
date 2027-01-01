@@ -69,6 +69,7 @@ class AgenteController extends Controller
             'nome' => 'required|string|max:120',
             'cpu' => 'required|numeric|between:0,100',
             'memoria' => 'required|numeric|between:0,100',
+            'trafego' => 'nullable|array', 'trafego.rx_bps' => 'required_with:trafego|numeric|between:0,1e12', 'trafego.tx_bps' => 'required_with:trafego|numeric|between:0,1e12',
             'ligada_ha' => 'required|integer|min:0',
             'discos' => 'required|array|max:32',
             'discos.*.nome' => 'required|string|max:100',
@@ -130,9 +131,9 @@ class AgenteController extends Controller
             $avaliador->arquivos($m);
             $m->fill([
                 'visto_em' => now(), 'ip_publico' => $request->ip(), 'nome' => $d['nome'], 'versao_app' => $d['versao_app'],
-                'atual' => $valores + ['discos' => $discos, 'ligada_ha' => $d['ligada_ha']],
+                'atual' => $valores + ['rx' => $d['trafego']['rx_bps'] ?? null, 'tx' => $d['trafego']['tx_bps'] ?? null, 'discos' => $discos, 'ligada_ha' => $d['ligada_ha']],
             ])->save();
-            $m->metricas()->create($valores + ['registrado_em' => now()]);
+            $m->metricas()->create($valores + ['rx' => $d['trafego']['rx_bps'] ?? null, 'tx' => $d['trafego']['tx_bps'] ?? null] + ['registrado_em' => now()]);
             $avaliador->dispositivos($m, $d['verificacoes'] ?? []);
             $avaliador->detalhes($m, $d['detalhes'] ?? []);
             $avaliador->eventos($m, $d['eventos'] ?? []);

@@ -358,6 +358,15 @@ class ModulosTest extends TestCase
         }
     }
 
+    public function test_trafego_da_maquina_e_opcional(): void
+    {
+        $this->enviar()->assertOk();
+        $this->assertNull($this->m->metricas()->latest('id')->first()->rx);
+        $this->enviar(['trafego' => ['rx_bps' => 5e6, 'tx_bps' => 1e6]])->assertOk();
+        $this->assertEquals([5e6, 1e6], [$this->m->metricas()->latest('id')->first()->rx, $this->m->fresh()->atual['tx']]);
+        $this->enviar(['trafego' => ['rx_bps' => -1, 'tx_bps' => 1]])->assertStatus(422);
+    }
+
     public function test_contrato_franquia_e_mensalidade(): void
     {
         $this->como();
