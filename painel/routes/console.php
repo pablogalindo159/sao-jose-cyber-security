@@ -138,6 +138,8 @@ Artisan::command('sj:backups', function (App\Services\BackupNuvem $b) {
     }
 })->purpose('Confere a situação dos backups em nuvem');
 
+Artisan::command('sj:atualizacoes', fn (App\Services\WinUpdate $w) => $w->conferir())->purpose('Acompanha as atualizações do Windows agendadas');
+
 Artisan::command('sj:copia-painel', fn (App\Services\CopiaPainel $c, Avaliador $a) => $c->conferir($a))->purpose('Confere o backup do próprio painel e a cópia fora da VPS');
 
 Artisan::command('sj:mensalidades', function () {
@@ -219,6 +221,7 @@ Artisan::command('sj:limpar', function () {
     Illuminate\Support\Facades\DB::table('arquivos_acoes')->where('em', '<', now()->subDays(config('sj.dias_arquivos')))->delete();
     Illuminate\Support\Facades\DB::table('backup_execucoes')->where('em', '<', now()->subDays(config('sj.dias_disponibilidade')))->delete();
     Illuminate\Support\Facades\DB::table('vpn_sessoes')->where('visto_em', '<', now()->subDays(config('sj.dias_vpn')))->delete();
+    App\Models\AtualizacaoWindows::whereNotIn('estado', App\Models\AtualizacaoWindows::VIVAS)->where('updated_at', '<', now()->subDays(config('sj.dias_eventos')))->delete();
     Illuminate\Support\Facades\DB::table('manutencoes')->where('ate', '<', now()->subDays(config('sj.dias_eventos')))->delete();
     $this->info("$m leituras e $a registros antigos removidos.");
 })->purpose('Remove histórico além do prazo configurado');
@@ -257,6 +260,7 @@ Schedule::command('sj:zabbix')->everyTenMinutes()->withoutOverlapping(60)->runIn
 Schedule::command('sj:protecao')->everyMinute()->withoutOverlapping(10);
 Schedule::command('sj:vulnerabilidades')->dailyAt('05:10');
 Schedule::command('sj:backups')->hourlyAt(7)->withoutOverlapping(30)->runInBackground();
+Schedule::command('sj:atualizacoes')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('sj:copia-painel')->hourlyAt(40);
 Schedule::command('sj:copias')->dailyAt('02:30');
 Schedule::command('sj:relatorios')->monthlyOn(1, '08:00');

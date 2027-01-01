@@ -44,6 +44,7 @@ type Status struct {
 	Arquivos    *EstadoArquivos `json:"arquivos,omitempty"`
 	Trafego     *Trafego        `json:"trafego,omitempty"`
 	Copia       *EstadoCopia    `json:"copia,omitempty"`
+	WinUpdate   *EstadoWU       `json:"win_update,omitempty"`
 	Recusada    string          `json:"recusada,omitempty"` // versão do app que não funcionou aqui
 }
 
@@ -173,6 +174,7 @@ func rodar(ctx context.Context) error {
 	aprovada := false
 	inicio := time.Now()
 	var copia guardaCopia
+	wu := novoAtualizadorWU(exe)
 	var alvos []Alvo
 	var servicos []string
 	for {
@@ -215,6 +217,7 @@ func rodar(ctx context.Context) error {
 		s.Protecao = prot.situacao(fraquezas)
 		s.Arquivos = arqs.situacao()
 		s.Copia = copia.situacao()
+		s.WinUpdate = wu.situacao()
 		s.Recusada = lerMarca(exe).Recusada
 		aj = Ajustes{IntervaloStatus: aj.IntervaloStatus, IntervaloInventario: aj.IntervaloInventario}
 		err := enviar(c.Servidor, c.Token, "status", s, &aj)
@@ -255,6 +258,10 @@ func rodar(ctx context.Context) error {
 				aprovada = true
 			}
 			copia.ajustar(c, aj.Copia)
+			wu.ajustar(aj.WinUpdate)
+			if wu.tirarTerminou() {
+				ultInv = time.Time{} // mostra logo o que ainda falta
+			}
 			gravarEstado(c.Cliente, acesso)
 			sdns.repassar.Store(false)
 			sdns.ajustar(c, aj.DNS)
@@ -284,7 +291,8 @@ func rodar(ctx context.Context) error {
 					ultInv = time.Now()
 				}
 			}
-			if aj.Atualizacao != nil {
+			// Trocar o app no meio cortaria a instalação do Windows.
+			if aj.Atualizacao != nil && !wu.ocupado() {
 				if err := atualizar(c.Servidor, *aj.Atualizacao); errors.Is(err, errReiniciar) {
 					return err
 				} else if err != nil {

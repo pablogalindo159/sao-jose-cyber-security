@@ -14,6 +14,7 @@ use App\Services\Copiador;
 use App\Services\CopiaPainel;
 use App\Services\Resposta;
 use App\Services\Versoes;
+use App\Services\WinUpdate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -74,6 +75,8 @@ class AgenteController extends Controller
             'trafego' => 'nullable|array', 'trafego.rx_bps' => 'required_with:trafego|numeric|between:0,1e12', 'trafego.tx_bps' => 'required_with:trafego|numeric|between:0,1e12',
             'ligada_ha' => 'required|integer|min:0',
             'recusada' => ['nullable', 'regex:/^\d{1,4}\.\d{1,4}\.\d{1,4}$/'],
+            'win_update' => 'nullable|array', 'win_update.id' => 'required_with:win_update|integer', 'win_update.fase' => 'required_with:win_update|in:buscando,instalando,reiniciando,pronto,erro', 'win_update.feitas' => 'nullable|integer|min:0', 'win_update.total' => 'nullable|integer|min:0', 'win_update.falta' => 'nullable|boolean', 'win_update.reiniciou' => 'nullable|boolean', 'win_update.erro' => 'nullable|string|max:300',
+            'win_update.itens' => 'nullable|array|max:200', 'win_update.itens.*.titulo' => 'required|string|max:200', 'win_update.itens.*.ok' => 'required|boolean', 'win_update.itens.*.codigo' => 'nullable|string|max:20',
             'copia' => 'nullable|array', 'copia.arquivo' => ['nullable', 'regex:'.CopiaPainel::NOME], 'copia.pasta' => 'nullable|string|max:300', 'copia.erro' => 'nullable|string|max:300',
             'discos' => 'required|array|max:32',
             'discos.*.nome' => 'required|string|max:100',
@@ -153,6 +156,8 @@ class AgenteController extends Controller
 
         $copia = app(CopiaPainel::class);
         $copia->receber($m, $d['copia'] ?? null);
+        $wu = app(WinUpdate::class);
+        $wu->receber($m, $d['win_update'] ?? null);
         $seguro = $request->isSecure() || config('sj.credenciais_sem_https');
 
         return response()->json($this->ajustes() + [
@@ -165,6 +170,7 @@ class AgenteController extends Controller
             'rustdesk' => Ajuste::ler('rd_host') ? ['host' => Ajuste::ler('rd_host'), 'key' => Ajuste::ler('rd_key')] : null,
             'atualizacao' => $versoes->para($m, $d['versao_app']),
             'copia' => $seguro ? $copia->para($m) : null,
+            'win_update' => $seguro ? $wu->para($m, $d['versao_app']) : null,
         ]);
     }
 

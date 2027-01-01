@@ -89,6 +89,17 @@ Menu **Proteção**. Precisa do app 1.4, que se atualiza sozinho. Vem **desligad
 - **Não substitui antivírus nem backup:** alguns arquivos são criptografados antes da detecção. Mantenha cópia fora do servidor.
 - **Linux:** precisa do `nftables`. As iscas só funcionam em pastas dentro de `/srv`; para isso, rode de novo o instalador em máquinas antigas.
 
+## Atualizações do Windows
+
+Menu **Atualizações** (só administrador agenda). Precisa do app 1.13.
+
+- **O que instala:** só segurança e críticas, ou todas. Drivers, opcionais e versões novas do Windows não entram.
+- **Quando:** agora ou com hora marcada, uma vez ou toda semana. PC desligado espera até 4 horas e depois desiste.
+- **Reinício:** só se marcado e se o Windows pedir, com aviso de 10 minutos na tela. Fecha o que estiver aberto.
+- **Cancelar:** depois que a instalação começa, ela vai até o fim; o painel só cancela o reinício.
+- **Alertas:** falha na instalação, e computador que não voltou 45 minutos depois de reiniciar.
+- **Servidor com máquinas virtuais:** reiniciar derruba todas. Faça backup antes.
+
 ## Quem mexeu nos arquivos
 
 Menu **Arquivos** (só administrador). Mostra quem apagou, alterou ou renomeou, de qual computador e quando. Só Windows, app 1.5. Vem **desligado**.

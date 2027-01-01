@@ -36,6 +36,7 @@ type Ajustes struct {
 	Protecao            *ConfProtecao `json:"protecao"`
 	Arquivos            *ConfArquivos `json:"arquivos"`
 	Copia               *RefCopia     `json:"copia"`
+	WinUpdate           *RefWU        `json:"win_update"`
 }
 
 // Só aceita HTTPS; HTTP fica restrito a testes na própria máquina ou rede local.

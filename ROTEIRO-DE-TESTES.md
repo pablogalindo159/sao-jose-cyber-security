@@ -51,6 +51,7 @@ Teste nas suas lojas antes de instalar em cliente. Anote o que não bater e o te
 - [ ] Liberou e bloqueou um site; valeu em cerca de 1 minuto
 - [ ] Horário livre abriu e fechou na hora certa
 - [ ] Fora do movimento: copiou a configuração do MikroTik e aplicou os comandos
+- [ ] Atualizações do Windows em um PC da loja: instalou, avisou 10 minutos antes, reiniciou e apareceu como Pronta
 - [ ] Em cada PC: Instagram bloqueado no Chrome e no Edge do PC escolhido, e aberto nos outros. Desligou no painel: voltou a abrir
 - [ ] No roteador: a situação mudou para "Lista lida" e o site parou de abrir na rede
 - [ ] Desligou a máquina do DNS: a internet continuou e o alerta chegou. Ligou: o bloqueio voltou

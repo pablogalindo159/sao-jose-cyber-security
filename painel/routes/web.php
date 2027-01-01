@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcessoController;
 use App\Http\Controllers\AnaliseController;
 use App\Http\Controllers\ArquivoController;
+use App\Http\Controllers\AtualizacaoController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BloqueioController;
 use App\Http\Controllers\ClienteController;
@@ -68,6 +69,7 @@ Route::middleware(['auth', '2fa'])->group(function () {
     Route::get('graficos/acesso', [AnaliseController::class, 'acesso']);
     Route::get('protecao', [ProtecaoController::class, 'index']);
     Route::get('dispositivos/{dispositivo}/analise', [ProtecaoController::class, 'analise'])->whereNumber('dispositivo');
+    Route::get('atualizacoes', [AtualizacaoController::class, 'index']);
     Route::get('backup', [BackupController::class, 'index']);
     Route::get('dns', [BloqueioController::class, 'index']);
     Route::get('dns/{servidor}', [BloqueioController::class, 'show'])->whereNumber('servidor');
@@ -156,6 +158,8 @@ Route::middleware(['auth', '2fa'])->group(function () {
         Route::post('plantoes', [EquipeController::class, 'plantao']);
         Route::delete('plantoes/{plantao}', [EquipeController::class, 'removerPlantao']);
         Route::post('contratos/{contrato}/reajustar', [ContratoController::class, 'reajustar']);
+        Route::post('atualizacoes', [AtualizacaoController::class, 'criar']);
+        Route::delete('atualizacoes/{atualizacao}', [AtualizacaoController::class, 'cancelar'])->whereNumber('atualizacao');
         Route::post('instalacao/versao', [InstalacaoController::class, 'versao']);
         Route::get('configuracoes', [ConfiguracaoController::class, 'index']);
         Route::post('configuracoes', [ConfiguracaoController::class, 'salvar']);

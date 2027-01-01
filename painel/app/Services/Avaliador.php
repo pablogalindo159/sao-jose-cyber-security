@@ -518,7 +518,8 @@ class Avaliador
         $n = 0;
         $lim = now()->subMinutes(config('sj.minutos_offline'));
         $locais = [];
-        $todas = Maquina::emUso()->whereNotNull('visto_em')->with('cliente', 'unidade')->get(['id', 'cliente_id', 'unidade_id', 'nome', 'apelido', 'tipo', 'visto_em', 'avisar_offline']);
+        $todas = Maquina::emUso()->whereNotNull('visto_em')->with('cliente', 'unidade')->get(['id', 'cliente_id', 'unidade_id', 'nome', 'apelido', 'tipo', 'visto_em', 'avisar_offline'])
+            ->whereNotIn('id', Manutencao::valendo()->whereNotNull('maquina_id')->pluck('maquina_id'));
         foreach ($todas->groupBy(fn ($m) => $m->cliente_id.':'.(int) $m->unidade_id) as $k => $l) {
             $fora = $l->filter(fn ($m) => $m->avisar_offline && $m->visto_em->lte($lim));
             if ($fora->isEmpty()) {
