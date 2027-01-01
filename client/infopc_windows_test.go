@@ -42,7 +42,7 @@ func TestJanelaDeInformacoes(t *testing.T) {
 		}
 	}
 	bombear(500 * time.Millisecond)
-	fotografar(t)
+	fotografarJanela(t)
 	if err := copiarTexto(infoTexto); err != nil {
 		t.Errorf("copiar: %v", err)
 	}

@@ -11,8 +11,8 @@ import (
 	"unsafe"
 )
 
-// Fotografa a janela para conferência visual no GitHub.
-func fotografar(t *testing.T) {
+// fotografarJanela guarda a imagem para conferência visual no GitHub.
+func fotografarJanela(t *testing.T) {
 	if os.Getenv("SJ_FOTO") == "" {
 		return
 	}
