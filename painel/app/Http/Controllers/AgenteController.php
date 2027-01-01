@@ -154,7 +154,7 @@ class AgenteController extends Controller
             'comandos' => $this->comandos($m, $seguro),
             'protecao' => $resp->configuracao($m),
             'arquivos' => $m->pastas_registradas ? ['pastas' => $m->pastas_registradas] : null,
-            'dns' => $dns ? ['versao' => $b->configuracao($dns)['versao']] : null,
+            'dns' => $dns ? ['versao' => $b->configuracao($dns, $m)['versao']] : null,
             'rustdesk' => Ajuste::ler('rd_host') ? ['host' => Ajuste::ler('rd_host'), 'key' => Ajuste::ler('rd_key')] : null,
             'atualizacao' => $this->atualizacao($m, $d['versao_app']),
         ]);

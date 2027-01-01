@@ -39,7 +39,7 @@ class Relatorio
             'c' => $c, 'u' => $u, 'de' => $de, 'ate' => $ate, 'inc' => $inc,
             'disp' => $disp->map(fn ($d) => ['d' => $d, 'pct' => ($s = $soma->get($d->id)) && $s->total ? $s->ok / $s->total * 100 : null, 'quedas' => $quedas->where('dispositivo_id', $d->id)->count(), 'fora' => (int) $quedas->where('dispositivo_id', $d->id)->sum($min)]),
             'links' => $disp->whereNotNull('link_down')->map(fn ($d) => ['d' => $d, 'uso' => app(UsoLink::class)->analisar($d, $de, $ate)])->values(),
-            'sites' => DB::table('dns_acessos')->join('dns_servidores', 'dns_servidores.id', '=', 'dns_acessos.servidor_id')->join('maquinas', 'maquinas.id', '=', 'dns_servidores.maquina_id')->where('dns_servidores.cliente_id', $c->id)->when($u, fn ($q) => $q->where('maquinas.unidade_id', $u->id))
+            'sites' => DB::table('dns_acessos')->join('dns_servidores', 'dns_servidores.id', '=', 'dns_acessos.servidor_id')->leftJoin('maquinas', 'maquinas.id', '=', 'dns_servidores.maquina_id')->where('dns_servidores.cliente_id', $c->id)->when($u, fn ($q) => $q->where(fn ($x) => $x->where('maquinas.unidade_id', $u->id)->orWhere('dns_servidores.unidade_id', $u->id)))
                 ->where('categoria', '!=', '')->whereBetween('hora', [$de, $ate])->groupBy('categoria')->selectRaw('categoria, sum(total) as total')->orderByDesc('total')->pluck('total', 'categoria'),
             'backups' => app(BackupNuvem::class)->periodo($c, $u?->id, $de, $ate),
             'geral' => $soma->sum('total') ? $soma->sum('ok') / $soma->sum('total') * 100 : null,

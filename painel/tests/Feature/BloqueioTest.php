@@ -222,4 +222,111 @@ class BloqueioTest extends TestCase
         $this->post("/dns/{$s->id}/site", ['site' => 'a.com', 'acao' => 'bloquear'])->assertForbidden();
         $this->put("/dns/{$s->id}", [])->assertForbidden();
     }
+
+    private function semPorteiro(string $modo): DnsServidor
+    {
+        $this->como('tecnico');
+        $this->post('/dns', ['modo' => $modo, 'local' => (string) $this->c->id])->assertSessionHasNoErrors()->assertRedirect();
+
+        return DnsServidor::where('modo', $modo)->sole();
+    }
+
+    public function test_em_cada_pc_so_os_escolhidos_recebem(): void
+    {
+        $s = $this->semPorteiro('pc');
+        $g = $s->grupos->first();
+        [$m2, $t2] = $this->maquina($this->c, 'b');
+        [$alheia] = $this->maquina(Cliente::create(['nome' => 'B', 'autorizado_em' => now(), 'ativo' => true]), 'c');
+        $this->contato()->assertJsonPath('dns', null);
+        $this->get("/dns/{$s->id}/grupos/{$g->id}")->assertOk()->assertSee('SRV-b')->assertDontSee('Golpes e vírus');
+        $u = "/dns/{$s->id}/grupos/{$g->id}";
+        $d = ['nome' => 'Caixas', 'registro' => 'bloqueios', 'categorias' => ['social', 'video'], 'bloqueados' => 'jogo.com', 'permitidos' => 'business.facebook.com', 'maquinas' => [$this->m->id, $alheia->id]];
+        $this->put($u, ['categorias' => ['perigosos']] + $d)->assertSessionHasErrors('categorias.0');
+        $this->put($u, ['registro' => 'tudo'] + $d)->assertSessionHasErrors('registro');
+        $this->put($u, $d)->assertSessionHasNoErrors();
+        $this->assertNull($alheia->fresh()->dns_grupo_id);
+        $v = $this->contato()->json('dns.versao');
+        $this->assertNotNull($v);
+        $this->api('POST', 'dns/config')->assertJsonPath('versao', $v)->assertJsonPath('modo', 'pc')->assertJsonPath('sem_doh', true)->assertJsonPath('grupos.0.bloqueados', ['jogo.com'])
+            ->assertJsonPath('categorias.social.lista', '')->assertJsonFragment(['instagram.com']);
+        $this->api('POST', 'dns/config', [], $t2)->assertNotFound();
+        // Situação e registro ficam no computador, mesmo que o IP mude.
+        $this->contato(['ok' => true, 'enderecos' => ['127.0.0.53'], 'versao' => $v]);
+        $this->m->fresh()->update(['versao_app' => '1.11.0']);
+        $this->api('POST', 'dns/registros', ['itens' => [['hora' => now()->timestamp, 'ip' => '127.0.0.1', 'dominio' => 'instagram.com', 'categoria' => 'social', 'n' => 3]]])->assertOk();
+        $this->assertSame('pc-'.$this->m->id, DB::table('dns_acessos')->value('ip'));
+        $this->get("/dns/{$s->id}")->assertOk()->assertSee('Bloqueando')->assertSee('1 de 1 PCs')->assertDontSee('id="rede"', false);
+        $this->get('/dns')->assertOk()->assertSee('Em cada PC');
+        foreach (range(1, 5) as $_) {
+            $this->contato(['ok' => false, 'erro' => 'regra da empresa', 'enderecos' => []]);
+        }
+        $this->assertSame('media', Incidente::sole()->severidade);
+        $this->como('admin');
+        $this->get("/dns/{$s->id}/acessos?ip=pc-{$this->m->id}")->assertOk()->assertSee('SRV')->assertSee('instagram.com');
+        $this->assertStringStartsWith('%PDF', $this->get("/dns/{$s->id}/acessos/pdf")->assertOk()->getContent());
+        $q = '?cliente='.$this->c->id.'&inicio='.now()->toDateString().'&fim='.now()->toDateString();
+        $this->get('/relatorios/ver'.$q)->assertOk()->assertSee('Sites bloqueados');
+        // Outro grupo leva o computador; o último grupo não sai.
+        $this->delete($u)->assertStatus(422);
+        $this->post("/dns/{$s->id}/grupos", ['nome' => 'Balcão', 'maquinas' => [$this->m->id]] + $d)->assertSessionHasNoErrors();
+        $this->assertSame('Balcão', $s->grupos()->find($this->m->fresh()->dns_grupo_id)->nome);
+        $this->put("$u", ['maquinas' => [$m2->id]] + $d)->assertSessionHasNoErrors();
+        $this->assertNotNull($this->m->fresh()->dns_grupo_id);
+        // Ligar de novo no mesmo cliente não duplica.
+        $this->post('/dns', ['modo' => 'pc', 'local' => (string) $this->c->id])->assertRedirect("/dns/{$s->id}");
+        $this->put("/dns/{$s->id}", [])->assertSessionHasNoErrors();
+        $this->contato()->assertJsonPath('dns', null);
+        $this->assertNotNull(Incidente::sole()->resolvido_em);
+        $this->delete("/dns/{$s->id}")->assertRedirect('/dns');
+        $this->assertNull($this->m->fresh()->dns_grupo_id);
+    }
+
+    public function test_lista_para_o_roteador_em_cada_formato(): void
+    {
+        Storage::disk('local')->put('listas/'.str_repeat('a', 64).'.gz', gzencode("cassino.com\nbom.com\nsub.bom.com\n"));
+        Storage::disk('local')->put('listas/'.str_repeat('b', 64).'.gz', gzencode("porno.com\n"));
+        DB::table('dns_listas')->insert([['categoria' => 'apostas', 'hash' => str_repeat('a', 64), 'total' => 3], ['categoria' => 'adulto', 'hash' => str_repeat('b', 64), 'total' => 1]]);
+        $ler = fn ($s) => $this->get(parse_url($s->endereco(), PHP_URL_PATH))->assertOk()->streamedContent();
+        foreach (['opnsense' => ['*.instagram.com', '*.cassino.com', '*.porno.com'], 'pfsense' => ['instagram.com', 'cassino.com', 'porno.com'], 'mikrotik' => ['0.0.0.0 www.instagram.com', '0.0.0.0 cassino.com']] as $modo => $tem) {
+            $s = $this->semPorteiro($modo);
+            $this->get("/dns/{$s->id}")->assertOk()->assertSee('Falta ligar no roteador');
+            $this->put("/dns/{$s->id}/grupos/{$s->grupos->first()->id}", ['nome' => 'Rede', 'registro' => 'nenhum', 'categorias' => ['adulto', 'apostas', 'social'], 'permitidos' => "bom.com\nfacebook.com", 'faixas' => '192.168.0.50'])->assertSessionHasNoErrors();
+            $l = explode("\n", $ler($s));
+            foreach ($tem as $x) {
+                $this->assertContains($x, $l, $modo);
+            }
+            $this->assertStringNotContainsString('bom.com', implode("\n", $l));
+            $this->assertNotContains($tem[0] === 'instagram.com' ? 'facebook.com' : '*.facebook.com', $l);
+            $this->get("/dns/{$s->id}")->assertOk()->assertSee('Lista lida')->assertSee('192.168.0.50');
+            $this->get("/dns/{$s->id}/grupos/novo")->assertNotFound();
+            $this->get("/dns/{$s->id}/grupos/{$s->grupos->first()->id}")->assertOk();
+            $this->put("/dns/{$s->id}", [])->assertSessionHasNoErrors();
+            $this->assertStringNotContainsString('instagram', $ler($s));
+        }
+        $this->assertStringNotContainsString('porno.com', implode("\n", $l));
+        $this->get('/api/v1/bloqueio/'.str_repeat('0', 48).'.txt')->assertNotFound();
+        $this->post('/dns', ['modo' => 'pfsense', 'local' => '999'])->assertSessionHasErrors('local');
+    }
+
+    public function test_comandos_do_mikrotik(): void
+    {
+        $s = $this->semPorteiro('mikrotik');
+        $g = $s->grupos->first();
+        $g->update(['categorias' => ['social'], 'permitidos' => ['business.facebook.com']]);
+        [$t, $d] = BloqueioSites::scriptNoRoteador($s->fresh(), '192.168.0.1', '192.168.0.0/24');
+        $this->assertStringContainsString('name=instagram.com type=NXDOMAIN match-subdomain=yes', $t);
+        $this->assertLessThan(strpos($t, 'name=facebook.com type=NXDOMAIN'), strpos($t, 'name=business.facebook.com type=FWD'));
+        $this->assertStringNotContainsString('SJ-BLOQUEADOS', $t);
+        $this->assertStringContainsString($s->endereco(), $t);
+        $this->assertStringContainsString('/ip dns adlist remove', $d);
+        $g->update(['faixas' => ['192.168.0.50'], 'categorias' => ['adulto']]);
+        $s->update(['internos' => [['dominio' => 'empresa.local', 'servidor' => '192.168.0.5']]]);
+        $t = BloqueioSites::scriptNoRoteador($s->fresh(), '192.168.0.1', '192.168.0.0/24')[0];
+        $this->assertStringContainsString('list=SJ-BLOQUEADOS address=192.168.0.50', $t);
+        $this->assertStringContainsString('src-address-list=!SJ-BLOQUEADOS dst-address=192.168.0.1', $t);
+        $this->assertStringContainsString('servers=1.1.1.3', $t);
+        $this->assertStringContainsString('name=empresa.local type=FWD forward-to=192.168.0.5', $t);
+        $this->assertStringNotContainsString('dns-server=', $t);
+        $this->get("/dns/{$s->id}?router=192.168.5.1")->assertOk()->assertSee('src-address=192.168.5.0/24', false)->assertSee('Em cada PC');
+    }
 }

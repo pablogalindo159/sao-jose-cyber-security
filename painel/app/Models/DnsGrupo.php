@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DnsGrupo extends Model
 {
@@ -20,5 +21,11 @@ class DnsGrupo extends Model
     public function servidor(): BelongsTo
     {
         return $this->belongsTo(DnsServidor::class, 'servidor_id');
+    }
+
+    /** Só no modo "em cada PC". */
+    public function maquinas(): HasMany
+    {
+        return $this->hasMany(Maquina::class, 'dns_grupo_id')->whereNull('desvinculada_em')->orderBy('nome');
     }
 }

@@ -433,6 +433,17 @@ class Avaliador
         if (! $e) {
             return;
         }
+        if ($s->porPc()) {
+            $n = $e['ok'] ? 0 : min(($m->dns_estado['falhas'] ?? 0) + 1, 100);
+            $m->forceFill(['dns_estado' => $e + ['falhas' => $n], 'dns_estado_em' => now()])->save();
+            if ($e['ok']) {
+                $this->resolver($m, 'dns');
+            } elseif ($n === 5) {
+                $this->abrir($m, 'dns', 'media', 'Bloqueio de sites com problema: '.($e['erro'] ?? 'erro não informado'), 'rede');
+            }
+
+            return;
+        }
         $s->falhas = $e['ok'] ? 0 : min($s->falhas + 1, 100);
         $s->fill(['estado' => $e, 'estado_em' => now()])->save();
         if ($e['ok']) {

@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('ativar', [AgenteController::class, 'ativar'])->middleware('throttle:ativacao');
 
+// Lista de sites para o roteador do cliente: o endereço secreto é a autorização.
+Route::get('bloqueio/{token}.txt', [BloqueioController::class, 'paraRoteador'])->where('token', '[a-f0-9]{48}')->middleware('throttle:30,1');
+
 Route::middleware(['throttle:agente', 'agente'])->group(function () {
     Route::post('status', [AgenteController::class, 'status']);
     Route::post('resultado', [AgenteController::class, 'resultado']);

@@ -16,7 +16,7 @@ class Maquina extends Model
     protected function casts(): array
     {
         return [
-            'visto_em' => 'datetime', 'desvinculada_em' => 'datetime', 'inventario_em' => 'datetime',
+            'visto_em' => 'datetime', 'dns_estado' => 'array', 'dns_estado_em' => 'datetime', 'desvinculada_em' => 'datetime', 'inventario_em' => 'datetime',
             'avisar_offline' => 'boolean', 'senha_fixa' => 'encrypted', 'senha_fixa_em' => 'datetime',
             'atual' => 'array', 'seguranca' => 'array', 'contadores' => 'array', 'inventario' => 'array',
             'servicos_vigiados' => 'array', 'servicos' => 'array', 'vms' => 'array', 'vms_vigiadas' => 'array', 'pastas_protegidas' => 'array', 'pastas_registradas' => 'array', 'arquivos_estado' => 'array', 'nunca_isolar' => 'boolean', 'sem_backup' => 'boolean', 'protecao_estado' => 'array',

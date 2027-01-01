@@ -51,6 +51,8 @@ type InternoDNS struct {
 
 type ConfDNS struct {
 	Versao     string                  `json:"versao"`
+	Modo       string                  `json:"modo"`    // vazio = atende a rede; "pc" = só este computador
+	SemDoH     bool                    `json:"sem_doh"` // desliga o DNS próprio dos navegadores
 	Acima      []string                `json:"acima"`
 	Internos   []InternoDNS            `json:"internos"`
 	Grupos     []GrupoDNS              `json:"grupos"`
@@ -343,8 +345,37 @@ func (s *ServidorDNS) enviarRegistros(c *Config) {
 
 func (s *ServidorDNS) aplicar(c ConfDNS) {
 	r := montarRegras(c, pastaDNS())
+	if a := s.regras.Load(); a != nil && a.conf.Modo != c.Modo {
+		s.parar()
+	}
 	s.regras.Store(r)
 	s.iniciar()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c.Modo == "pc" && s.erro == "" {
+		if err := s.desviar(r.desviados(), c.SemDoH); err != nil {
+			s.erro = cortar(err.Error(), 240)
+			registrar("Bloqueio neste computador: %s", s.erro)
+		}
+	}
+}
+
+// Sites que o Windows vai perguntar a nós. Os outros seguem pelo DNS de sempre:
+// se o app parar, a internet continua.
+func (r *regrasDNS) desviados() []string {
+	var l []string
+	for _, g := range r.conf.Grupos {
+		l = append(l, g.Bloqueados...)
+		for _, c := range g.Categorias {
+			l = append(l, r.conf.Categorias[c].Dominios...)
+		}
+	}
+	if len(l) == 0 {
+		return nil
+	}
+	l = append(l, "use-application-dns.net", "mask.icloud.com", "mask-h2.icloud.com")
+	slices.Sort(l)
+	return slices.Compact(l)
 }
 
 // Liga com a última configuração, antes de falar com o painel.

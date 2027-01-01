@@ -49,10 +49,20 @@ type ServidorDNS struct {
 	erro     string
 	fim      chan struct{}
 	firewall bool
+
+	desviar func(sites []string, semDoH bool) error // trocado nos testes
+}
+
+// Endereço só desta máquina. Fora do 127.0.0.1 para não disputar com outro programa.
+const enderecoPC = "127.0.0.53"
+
+func (s *ServidorDNS) soPC() bool {
+	r := s.regras.Load()
+	return r != nil && r.conf.Modo == "pc"
 }
 
 func novoDNS(servidor string) *ServidorDNS {
-	s := &ServidorDNS{porta: "53", enderecos: enderecosPrivados, vagas: make(chan struct{}, 1000), ouvindo: map[string]*ouvinte{}}
+	s := &ServidorDNS{porta: "53", enderecos: enderecosPrivados, vagas: make(chan struct{}, 1000), ouvindo: map[string]*ouvinte{}, desviar: desviarSites}
 	if u, err := url.Parse(servidor); err == nil {
 		s.painel = strings.ToLower(u.Hostname())
 	}
@@ -97,7 +107,7 @@ func (s *ServidorDNS) iniciar() {
 	}
 	s.fim = make(chan struct{})
 	s.ultimoOK.Store(time.Now().Unix())
-	if !s.firewall {
+	if !s.firewall && !s.soPC() {
 		liberarDNS(true)
 		s.firewall = true
 	}
@@ -115,7 +125,7 @@ func (s *ServidorDNS) iniciar() {
 					s.abrirPortas()
 				}
 				s.mu.Unlock()
-				if time.Now().Unix()-s.ultimoOK.Load() > 60 {
+				if !s.soPC() && time.Now().Unix()-s.ultimoOK.Load() > 60 {
 					m := new(dns.Msg)
 					m.SetQuestion("cloudflare.com.", dns.TypeA)
 					_, _ = s.perguntar(m, s.acima())
@@ -142,6 +152,11 @@ func (s *ServidorDNS) parar() {
 		liberarDNS(false)
 		s.firewall = false
 	}
+	if s.soPC() {
+		if err := s.desviar(nil, false); err != nil {
+			registrar("Bloqueio neste computador não saiu: %v", err)
+		}
+	}
 	registrar("DNS desligado")
 }
 
@@ -153,6 +168,9 @@ func (o *ouvinte) fechar() {
 // Chamar com mu preso. Acompanha troca de IP da máquina.
 func (s *ServidorDNS) abrirPortas() {
 	principal, todos := s.enderecos()
+	if s.soPC() {
+		principal, todos = enderecoPC, []string{enderecoPC}
+	}
 	for k, o := range s.ouvindo {
 		if !slices.Contains(todos, k) {
 			o.fechar()
@@ -174,6 +192,9 @@ func (s *ServidorDNS) abrirPortas() {
 		s.ouvindo[ip] = o
 	}
 	antes := s.erro
+	if s.soPC() && falha == nil && antes != "" {
+		return // erro do desvio continua valendo até a próxima configuração
+	}
 	s.erro = ""
 	switch {
 	case len(todos) == 0:
@@ -224,7 +245,7 @@ func (s *ServidorDNS) situacao() *EstadoDNS {
 	}
 	s.mu.Unlock()
 	slices.Sort(e.Enderecos)
-	if e.Erro == "" && time.Now().Unix()-s.ultimoOK.Load() > 180 {
+	if e.Erro == "" && r.conf.Modo != "pc" && time.Now().Unix()-s.ultimoOK.Load() > 180 {
 		e.Erro = "Os servidores de DNS da internet não respondem."
 	}
 	if e.Erro == "" && len(r.faltando) > 0 {
@@ -236,7 +257,14 @@ func (s *ServidorDNS) situacao() *EstadoDNS {
 }
 
 func (s *ServidorDNS) acima() []string {
-	if r := s.regras.Load(); r != nil && len(r.acima) > 0 {
+	r := s.regras.Load()
+	if r != nil && r.conf.Modo == "pc" {
+		// O que está liberado segue pelo DNS que o computador já usa.
+		if l := dnsDoSistema(); len(l) > 0 {
+			return l
+		}
+	}
+	if r != nil && len(r.acima) > 0 {
 		return r.acima
 	}
 	return []string{"1.1.1.2:53", "9.9.9.9:53"}

@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	versao   = "1.10.0"
+	versao   = "1.11.0"
 	modo     = ""
 	servidor = "" // endereço padrão, definido na compilação
 )
@@ -51,6 +51,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "Aviso: o painel não foi avisado:", e)
 		}
 		err = removerServico()
+		_ = desviarSites(nil, false)
 		senhaDoSuporte.carregar() // senha temporária não pode ficar para trás
 		limparProtecao()
 		_ = configurarAuditoria(nil)

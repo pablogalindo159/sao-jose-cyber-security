@@ -48,7 +48,11 @@ Para tirar o painel de trás do nginx: `rm /etc/nginx/sites-enabled/sjcyber.conf
 
 ## Bloqueio de sites
 
-O DNS roda dentro do app (1.2 ou mais novo), em uma máquina do cliente. Menu **Bloqueio de sites**.
+Menu **Bloqueio de sites**. Em cada cliente você escolhe como bloquear:
+
+- **Em cada PC** (app 1.11, Windows): só nos computadores marcados. O Windows pergunta ao app apenas pelos sites bloqueados; o resto segue pelo DNS de sempre. Não altera a placa de rede.
+- **MikroTik** (RouterOS 7.15+), **pfSense** (pfBlockerNG-devel) ou **OPNsense** (Unbound): o roteador lê a lista do painel, para a rede toda ou só alguns IPs. Sem relatório no painel.
+- **PC porteiro**: o DNS roda no app de uma máquina do cliente e atende a rede toda, com relatório e grupos por IP. O que segue abaixo é deste modo.
 
 1. **Escolha a máquina:** sempre ligada, no cabo, com IP fixo. Servidor com Active Directory já usa a porta 53: use outra máquina e preencha "Domínios internos" com o domínio e o IP do servidor.
 2. **Ajuste os grupos:** categorias, sites a mais, liberados e horário livre. Grupo por IP ou rede.
