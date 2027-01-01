@@ -217,7 +217,7 @@ class ExternoTest extends TestCase
     public function test_acesso_de_outro_pais_e_fora_do_horario(): void
     {
         Http::fake(['*' => function ($r) {
-            return Http::response(str_contains($r->url(), 'delegated-lacnic') ? "2|lacnic|20270101|9|19870101|20270101|-0300\nlacnic|*|ipv4|*|3|summary\nlacnic|BR|ipv4|200.1.0.0|65536|20000101|allocated\nlacnic|BR|ipv6|2804::|32|20000101|allocated\n" : "x|RU|ipv4|".['arin' => '5.0.0.0', 'ripencc' => '45.1.0.0', 'apnic' => '27.0.0.0', 'afrinic' => '41.0.0.0'][explode('/', $r->url())[5]]."|256|20000101|allocated\n");
+            return Http::response(str_contains($r->url(), 'delegated-lacnic') ? "2|lacnic|20270101|9|19870101|20270101|-0300\nlacnic|*|ipv4|*|3|summary\nlacnic|BR|ipv4|200.1.0.0|65536|20000101|allocated\nlacnic|ZZ|ipv4|200.2.0.0|65536||reserved\nlacnic|BR|ipv6|2804::|32|20000101|allocated\n" : "x|RU|ipv4|".['arin' => '5.0.0.0', 'ripencc' => '45.1.0.0', 'apnic' => '27.0.0.0', 'afrinic' => '41.0.0.0'][explode('/', $r->url())[5]]."|256|20000101|allocated\n");
         }]);
         $this->artisan('sj:paises')->assertSuccessful();
         $p = app(Paises::class);
