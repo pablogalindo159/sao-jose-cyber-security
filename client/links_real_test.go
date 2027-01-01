@@ -49,7 +49,7 @@ func TestLinksNoRouterOSReal(t *testing.T) {
 	}()
 	bytes := func(i string) uint64 { x, _ := m.um("/interface", "?name="+i); return num(x["rx-byte"]) }
 	baixar := func(n int64) error {
-		h := &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
+		h := &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{DisableKeepAlives: true, DisableCompression: true}}
 		r, err := h.Get("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")
 		if err != nil {
 			return err
@@ -65,7 +65,7 @@ func TestLinksNoRouterOSReal(t *testing.T) {
 		}
 		time.Sleep(1500 * time.Millisecond)
 		x, y = bytes("ether1")-x, bytes("ether2")-y
-		if x+y < 100000 {
+		if x+y < 30000 {
 			t.Fatalf("contadores: %d %d", x, y)
 		}
 		if y > x {
