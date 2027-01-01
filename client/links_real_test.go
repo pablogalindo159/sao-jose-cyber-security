@@ -36,8 +36,10 @@ func TestLinksNoRouterOSReal(t *testing.T) {
 	}
 	logs := func() {
 		l, _ := m.executar("/log/print")
-		for _, x := range l[max(0, len(l)-25):] {
-			t.Log(x["time"], x["topics"], x["message"])
+		for _, x := range l[max(0, len(l)-45):] {
+			if !strings.Contains(x["message"], "api:admin") {
+				t.Log(x["time"], x["topics"], x["message"])
+			}
 		}
 	}
 	defer func() {
@@ -61,7 +63,11 @@ func TestLinksNoRouterOSReal(t *testing.T) {
 		if err := baixar(150000); err != nil {
 			t.Fatalf("sem internet: %v", err)
 		}
+		time.Sleep(1500 * time.Millisecond)
 		x, y = bytes("ether1")-x, bytes("ether2")-y
+		if x+y < 100000 {
+			t.Fatalf("contadores: %d %d", x, y)
+		}
 		if y > x {
 			return "ether2"
 		}
@@ -150,6 +156,7 @@ func TestLinksNoRouterOSReal(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	time.Sleep(1500 * time.Millisecond)
 	if x, y = bytes("ether1")-x, bytes("ether2")-y; y > x/3 {
 		t.Fatalf("o site fixo saiu pelo reserva: %d %d", x, y)
 	}

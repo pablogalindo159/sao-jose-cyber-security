@@ -532,8 +532,16 @@ func (m *routeros) provarReserva() error {
 		return err
 	}
 	falha := testarSaida()
-	n, err := m.um("/ip/firewall/mangle", "?comment="+marcaLink+" prova", "=stats=")
-	nat, _ := m.um("/ip/firewall/nat", "?comment="+marcaLink+" nat", "=stats=")
+	// Os contadores do roteador demoram um pouco a aparecer.
+	var n, nat map[string]string
+	for range 6 {
+		n, err = m.um("/ip/firewall/mangle", "=stats=", "?comment="+marcaLink+" prova")
+		nat, _ = m.um("/ip/firewall/nat", "=stats=", "?comment="+marcaLink+" nat")
+		if err != nil || num(n["packets"]) > 0 && num(nat["packets"]) > 0 {
+			break
+		}
+		time.Sleep(time.Second)
+	}
 	if e := m.remover("/ip/firewall/mangle", "?comment="+marcaLink+" prova"); e != nil {
 		return e
 	}
