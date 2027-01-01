@@ -46,11 +46,11 @@ class ConfiabilidadeTest extends TestCase
         return Maquina::forceCreate($x + ['uuid' => (string) str()->uuid(), 'cliente_id' => $this->c->id, 'identificador' => hash('sha256', $nome), 'token_hash' => hash('sha256', str_pad($nome, 64, 'x')), 'nome' => $nome, 'tipo' => $tipo, 'sistema' => 'windows', 'versao_app' => '1.11.0', 'visto_em' => now(), 'avisar_offline' => $tipo === 'servidor'])->fresh();
     }
 
-    private function estado(Maquina $m, array $x = [])
+    private function estado(Maquina $m, array $x = [], int $r = 200)
     {
         $this->app['cache']->flush();
 
-        return $this->withToken(str_pad($m->nome, 64, 'x'))->postJson('/api/v1/status', $x + ['versao_app' => '1.11.0', 'nome' => $m->nome, 'cpu' => 1, 'memoria' => 1, 'ligada_ha' => 1, 'discos' => [['nome' => 'C:', 'total' => 1000, 'uso' => 10]]])->assertOk();
+        return $this->withToken(str_pad($m->nome, 64, 'x'))->postJson('/api/v1/status', $x + ['versao_app' => '1.11.0', 'nome' => $m->nome, 'cpu' => 1, 'memoria' => 1, 'ligada_ha' => 1, 'discos' => [['nome' => 'C:', 'total' => 1000, 'uso' => 10]]])->assertStatus($r);
     }
 
     private function como(string $papel): void
@@ -225,6 +225,39 @@ class ConfiabilidadeTest extends TestCase
         $this->assertTrue($a->abrir($outra, 'cpu', 'alta', 'x'));
         $this->post("/clientes/{$this->c->id}/manutencao", ['horas' => 1]);
         $this->assertFalse($a->abrir($m, 'memoria', 'alta', 'x'));
+    }
+
+    public function test_desligamento_inesperado_e_tela_azul(): void
+    {
+        $u = $this->c->unidades()->create(['nome' => 'Loja 4']);
+        $a = $this->maquina('A', 'estacao', ['unidade_id' => $u->id]);
+        $b = $this->maquina('B', 'servidor', ['unidade_id' => $u->id]);
+        $q = fn ($m, $min, $x = []) => $this->estado($m, ['queda' => $x + ['em' => now()->subMinutes($min)->timestamp, 'botao' => false, 'aprox' => false]]);
+        $q($a, 10, ['codigo' => '0x00000124']);
+        $q($a, 10, ['codigo' => '0x00000124']);
+        $i = Incidente::sole();
+        $this->assertSame(['tela_azul', 'alta'], [$i->tipo, $i->severidade]);
+        $this->assertStringContainsString('WHEA_UNCORRECTABLE_ERROR', $i->titulo);
+        $this->estado($a, ['queda' => ['em' => 1, 'codigo' => '<b>']] + [], 422);
+        // Energia: o primeiro abre só dele, o segundo mostra que foi o local.
+        $this->travel(1)->day();
+        $q($a, 10);
+        $this->assertSame('media', Incidente::where('tipo', 'desligou')->sole()->severidade);
+        $q($b, 11);
+        $this->assertSame(0, Incidente::where('tipo', 'desligou')->whereNull('resolvido_em')->count());
+        $this->assertStringContainsString('Queda de energia em Loja 4', Incidente::where('tipo', 'energia')->sole()->titulo);
+        // Terceira vez na semana, sem contar a queda de energia: pode ser defeito.
+        $this->travel(1)->day();
+        $q($a, 50, ['botao' => true]);
+        $this->assertSame(0, Incidente::where('tipo', 'defeito')->count());
+        $q($a, 5, ['botao' => true]);
+        $this->assertStringContainsString('3 vezes em 7 dias', Incidente::where('tipo', 'defeito')->sole()->titulo);
+        $this->como('tecnico');
+        $this->get($a->link())->assertOk()->assertSee('Desligamentos e telas azuis')->assertSee('Botão de ligar segurado');
+        $this->get('/seguranca')->assertOk()->assertSee('Tela azul');
+        $this->travel(8)->days();
+        $this->artisan('sj:manutencao');
+        $this->assertSame(0, Incidente::whereNull('resolvido_em')->whereIn('tipo', ['desligou', 'tela_azul', 'defeito', 'energia'])->count());
     }
 
     public function test_disco_com_defeito(): void

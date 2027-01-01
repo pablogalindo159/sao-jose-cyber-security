@@ -45,6 +45,7 @@ type Status struct {
 	Trafego     *Trafego        `json:"trafego,omitempty"`
 	Copia       *EstadoCopia    `json:"copia,omitempty"`
 	WinUpdate   *EstadoWU       `json:"win_update,omitempty"`
+	Queda       *Queda          `json:"queda,omitempty"`
 	Recusada    string          `json:"recusada,omitempty"` // versão do app que não funcionou aqui
 }
 
@@ -175,6 +176,7 @@ func rodar(ctx context.Context) error {
 	inicio := time.Now()
 	var copia guardaCopia
 	wu := novoAtualizadorWU(exe)
+	quedas := novoVigiaQuedas(exe)
 	var alvos []Alvo
 	var servicos []string
 	for {
@@ -218,6 +220,7 @@ func rodar(ctx context.Context) error {
 		s.Arquivos = arqs.situacao()
 		s.Copia = copia.situacao()
 		s.WinUpdate = wu.situacao()
+		s.Queda = quedas.conferir()
 		s.Recusada = lerMarca(exe).Recusada
 		aj = Ajustes{IntervaloStatus: aj.IntervaloStatus, IntervaloInventario: aj.IntervaloInventario}
 		err := enviar(c.Servidor, c.Token, "status", s, &aj)
@@ -259,6 +262,9 @@ func rodar(ctx context.Context) error {
 			}
 			copia.ajustar(c, aj.Copia)
 			wu.ajustar(aj.WinUpdate)
+			if s.Queda != nil {
+				quedas.entregue()
+			}
 			if wu.tirarTerminou() {
 				ultInv = time.Time{} // mostra logo o que ainda falta
 			}

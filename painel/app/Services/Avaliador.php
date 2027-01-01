@@ -19,6 +19,8 @@ class Avaliador
 {
     private const ROTULOS = ['cpu' => 'Processador', 'memoria' => 'Memória', 'disco' => 'Disco'];
 
+    private const ENERGIA = 'Queda de energia no local';
+
     public function __construct(private Notificador $avisos) {}
 
     /** Atualiza os contadores em $m (quem chama salva) e abre ou resolve incidentes. */
@@ -328,6 +330,66 @@ class Avaliador
             $ev('hardware', "Memória de {$gb($x)} GB para {$gb($y)} GB");
             if ($y < $x) {
                 $this->abrir($m, 'ram:'.$y, 'media', "Memória diminuiu de {$gb($x)} GB para {$gb($y)} GB", 'seguranca');
+            }
+        }
+    }
+
+    /** O computador voltou e contou que tinha desligado sem ser pelo Windows. */
+    public function queda(Maquina $m, ?array $q): void
+    {
+        if (! $q) {
+            return;
+        }
+        $em = now()->setTimestamp((int) $q['em']);
+        if ($em->isFuture() || $em->lt(now()->subDays(30))) {
+            $em = now();
+        }
+        $hora = ($q['aprox'] ?? false ? 'antes de ' : '').$em->format('d/m H:i');
+        $azul = ! empty($q['codigo']);
+        $c = config('telaazul.'.($q['codigo'] ?? ''));
+        $det = $azul ? $q['codigo'].($c ? " {$c[0]}. Comece por: {$c[1]}" : '') : (($q['botao'] ?? false) ? 'Botão de ligar segurado' : 'Queda de energia, travamento ou tomada');
+        $tipo = $azul ? 'tela_azul' : 'desligou';
+        if (Evento::where('maquina_id', $m->id)->where('tipo', $tipo)->where('ocorrido_em', $em)->exists()) {
+            return;
+        }
+        Evento::create(['cliente_id' => $m->cliente_id, 'maquina_id' => $m->id, 'tipo' => $tipo, 'detalhe' => $det, 'quantidade' => 1, 'ocorrido_em' => $em]);
+
+        // Vários do mesmo lugar ao mesmo tempo: foi a energia, não o computador.
+        if (! $azul && ! ($q['botao'] ?? false)) {
+            $juntas = Maquina::emUso()->where('cliente_id', $m->cliente_id)->where('unidade_id', $m->unidade_id)
+                ->whereIn('id', Evento::where('tipo', 'desligou')->where('cliente_id', $m->cliente_id)->whereBetween('ocorrido_em', [$em->copy()->subMinutes(5), $em->copy()->addMinutes(5)])->select('maquina_id'))->get();
+            if ($juntas->count() >= 2) {
+                $k = 'energia:'.$m->cliente_id.':'.(int) $m->unidade_id;
+                $t = 'Queda de energia em '.($m->unidade?->nome ?? $m->cliente->nome)." $hora ({$juntas->count()} computadores)";
+                if (! $this->abrirChave($k, ['cliente_id' => $m->cliente_id], 'energia', $juntas->contains('tipo', 'servidor') ? 'alta' : 'media', $t, 'monitoramento', $m->unidade_id)) {
+                    Incidente::where('chave_aberta', $k)->update(['titulo' => mb_substr($t, 0, 200)]);
+                }
+                // Não conta como defeito do computador.
+                Evento::where('tipo', 'desligou')->whereIn('maquina_id', $juntas->pluck('id'))->whereBetween('ocorrido_em', [$em->copy()->subMinutes(5), $em->copy()->addMinutes(5)])->update(['detalhe' => self::ENERGIA]);
+                Incidente::whereIn('maquina_id', $juntas->pluck('id'))->where('tipo', 'desligou')->whereNull('resolvido_em')->where('aberto_em', '>', now()->subHours(6))
+                    ->update(['resolvido_em' => now(), 'chave_aberta' => null, 'nota' => 'Foi queda de energia no local.']);
+
+                return;
+            }
+        }
+        $n = Evento::where('maquina_id', $m->id)->whereIn('tipo', ['desligou', 'tela_azul'])->where('detalhe', '!=', self::ENERGIA)->where('ocorrido_em', '>=', now()->subWeek())->count();
+        $srv = $m->tipo === 'servidor';
+        if ($n >= 3) {
+            $this->abrir($m, 'defeito', $srv ? 'critica' : 'alta', "Desligou sozinho ou deu tela azul $n vezes em 7 dias: verifique fonte, memória, disco e aquecimento");
+            Incidente::where('chave_aberta', $this->chave($m, 'defeito'))->update(['titulo' => "Desligou sozinho ou deu tela azul $n vezes em 7 dias: verifique fonte, memória, disco e aquecimento"]);
+        }
+        $t = mb_substr($azul ? "Tela azul $hora: $det" : "Desligou sem aviso $hora: $det", 0, 200);
+        if (! $this->abrir($m, $tipo, $azul || $srv ? 'alta' : 'media', $t)) {
+            Incidente::where('chave_aberta', $this->chave($m, $tipo))->update(['titulo' => $t]);
+        }
+    }
+
+    /** São avisos do que já passou: uma semana sem repetir e saem da lista. */
+    public function encerrarQuedas(): void
+    {
+        foreach (Incidente::whereIn('tipo', ['desligou', 'tela_azul', 'defeito', 'energia'])->whereNull('resolvido_em')->where('aberto_em', '<', now()->subWeek())->get() as $i) {
+            if (! $i->maquina_id || ! Evento::where('maquina_id', $i->maquina_id)->whereIn('tipo', ['desligou', 'tela_azul'])->where('ocorrido_em', '>', now()->subWeek())->exists()) {
+                $i->update(['resolvido_em' => now(), 'chave_aberta' => null, 'nota' => 'Não se repetiu em 7 dias.']);
             }
         }
     }

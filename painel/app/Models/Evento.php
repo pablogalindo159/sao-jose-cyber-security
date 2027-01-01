@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Evento extends Model
 {
     public const TIPOS = [
+        'desligou' => 'Desligou sem aviso', 'tela_azul' => 'Tela azul',
         'login_falha' => 'Senha errada', 'login_ok' => 'Acesso remoto', 'usuario_criado' => 'Usuário criado', 'admin_adicionado' => 'Novo administrador',
         'log_apagado' => 'Registro de segurança apagado', 'servico_instalado' => 'Serviço instalado', 'ameaca' => 'Ameaça encontrada', 'ransomware' => 'Sinal de ransomware', 'acesso_local' => 'Senha temporária gerada', 'ransomware_desligou' => 'Desligado para parar a criptografia', 'wazuh' => 'Wazuh', 'varredura' => 'Varredura de portas', 'bloqueio' => 'Bloqueio do firewall', 'config_alterada' => 'Configuração alterada', 'programa_novo' => 'Programa instalado', 'programa_removido' => 'Programa removido', 'hardware' => 'Peça alterada', 'dispositivo_novo' => 'Dispositivo novo na rede',
     ];

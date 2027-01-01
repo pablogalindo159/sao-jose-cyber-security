@@ -6,6 +6,7 @@ use App\Models\Acesso;
 use App\Models\Auditoria;
 use App\Models\Cliente;
 use App\Models\Comando;
+use App\Models\Evento;
 use App\Models\Maquina;
 use App\Services\Avaliador;
 use Illuminate\Http\Request;
@@ -46,6 +47,7 @@ class MaquinaController extends Controller
             'trocandoSenha' => $maquina->trocandoSenha(),
             'senhaErro' => ($u = Comando::where('maquina_id', $maquina->id)->whereIn('tipo', Comando::SENHA_FIXA)->latest('id')->first())?->estado === 'erro' ? $u->resultado : null,
             'acessos' => Acesso::with('autor')->where('maquina_id', $maquina->id)->latest('id')->limit(10)->get(),
+            'quedas' => Evento::where('maquina_id', $maquina->id)->whereIn('tipo', ['desligou', 'tela_azul'])->where('ocorrido_em', '>=', now()->subDays(90))->latest('ocorrido_em')->limit(20)->get(),
             'incidentes' => $maquina->incidentes()->with('responsavel', 'cliente')->latest('aberto_em')->limit(15)->get(),
         ]);
     }

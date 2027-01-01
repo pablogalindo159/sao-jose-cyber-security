@@ -100,6 +100,17 @@ Menu **Atualizações** (só administrador agenda). Precisa do app 1.13.
 - **Alertas:** falha na instalação, e computador que não voltou 45 minutos depois de reiniciar.
 - **Servidor com máquinas virtuais:** reiniciar derruba todas. Faça backup antes.
 
+## Desligamento inesperado e tela azul
+
+Só Windows, app 1.14. O app lê o registro do Windows cinco minutos depois de o computador ligar de novo.
+
+- **Tela azul:** alerta alto, com o código e por onde começar.
+- **Desligou sem aviso:** alto em servidor, médio em computador. Diz se seguraram o botão; energia, travamento e tomada o Windows não separa.
+- **Dois ou mais do mesmo local em 5 minutos:** um alerta só, de queda de energia.
+- **Três vezes em 7 dias** (sem contar queda de energia): alerta de provável defeito, alto em computador e crítico em servidor.
+- Os alertas saem da lista depois de 7 dias sem repetir. O histórico de 90 dias fica na página da máquina.
+- Computador que não liga mais não tem como contar o motivo: aparece só como sem contato.
+
 ## Quem mexeu nos arquivos
 
 Menu **Arquivos** (só administrador). Mostra quem apagou, alterou ou renomeou, de qual computador e quando. Só Windows, app 1.5. Vem **desligado**.

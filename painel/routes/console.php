@@ -55,6 +55,7 @@ Artisan::command('sj:manutencao', function () {
         $a->encerrar();
         Auditoria::registrar('Acesso remoto encerrado por tempo', $a->maquina->titulo(), [], 'Sistema');
     });
+    app(Avaliador::class)->encerrarQuedas();
     // Imagens de câmera ficam no máximo uma hora.
     Dispositivo::where('foto_em', '<', now()->subHour())->get()->each(function ($d) {
         Storage::disk('local')->delete("fotos/{$d->id}.jpg");

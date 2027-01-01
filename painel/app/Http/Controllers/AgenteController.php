@@ -77,6 +77,7 @@ class AgenteController extends Controller
             'recusada' => ['nullable', 'regex:/^\d{1,4}\.\d{1,4}\.\d{1,4}$/'],
             'win_update' => 'nullable|array', 'win_update.id' => 'required_with:win_update|integer', 'win_update.fase' => 'required_with:win_update|in:buscando,instalando,reiniciando,pronto,erro', 'win_update.feitas' => 'nullable|integer|min:0', 'win_update.total' => 'nullable|integer|min:0', 'win_update.falta' => 'nullable|boolean', 'win_update.reiniciou' => 'nullable|boolean', 'win_update.erro' => 'nullable|string|max:300',
             'win_update.itens' => 'nullable|array|max:200', 'win_update.itens.*.titulo' => 'required|string|max:200', 'win_update.itens.*.ok' => 'required|boolean', 'win_update.itens.*.codigo' => 'nullable|string|max:20',
+            'queda' => 'nullable|array', 'queda.codigo' => ['nullable', 'regex:/^0x[0-9A-F]{8,16}$/'], 'queda.botao' => 'nullable|boolean', 'queda.em' => 'required_with:queda|integer', 'queda.aprox' => 'nullable|boolean',
             'copia' => 'nullable|array', 'copia.arquivo' => ['nullable', 'regex:'.CopiaPainel::NOME], 'copia.pasta' => 'nullable|string|max:300', 'copia.erro' => 'nullable|string|max:300',
             'discos' => 'required|array|max:32',
             'discos.*.nome' => 'required|string|max:100',
@@ -146,6 +147,7 @@ class AgenteController extends Controller
             $avaliador->detalhes($m, $d['detalhes'] ?? []);
             $avaliador->eventos($m, $d['eventos'] ?? []);
             $avaliador->vizinhos($m, $d['vizinhos'] ?? []);
+            $avaliador->queda($m, $d['queda'] ?? null);
         });
         $resp = app(Resposta::class);
         $resp->receber($m, $d['protecao'] ?? null);
