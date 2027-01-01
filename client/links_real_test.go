@@ -88,6 +88,25 @@ func TestLinksNoRouterOSReal(t *testing.T) {
 		t.Fatal("deveria sair pelo principal, saiu por", x)
 	}
 
+	// Diagnóstico: qual condição não casa?
+	for _, c := range [][]string{{}, {"=connection-state=new"}, {"=connection-mark=no-mark"}, {"=dst-address-type=!local"}, {"=src-address=192.168.88.10"}, {"=in-interface=ether3"}} {
+		_ = m.somar("/ip/firewall/mangle", append([]string{"=chain=prerouting", "=action=passthrough", "=comment=diag " + strings.Join(c, "")}, c...)...)
+	}
+	_ = testarURL("https://github.com/robots.txt")
+	time.Sleep(2 * time.Second)
+	dg, _ := m.executar("/ip/firewall/mangle/print", "=stats=")
+	for _, x := range dg {
+		t.Log("DIAG", x["comment"], x["packets"], x["bytes"])
+	}
+	cn, _ := m.executar("/ip/firewall/connection/print")
+	for _, x := range cn[max(0, len(cn)-8):] {
+		t.Log("DIAG", x)
+	}
+	for _, x := range dg {
+		_, _ = m.executar("/ip/firewall/mangle/remove", "=.id="+x[".id"])
+	}
+	s0, _ := m.um("/ip/settings")
+	t.Log("DIAG", s0)
 	// Botão de trocar o link.
 	if err := linksRouterOS(a, "mikrotik_usar_link", map[string]string{"interface": "ether2"}); err != nil {
 		t.Fatal(err)
