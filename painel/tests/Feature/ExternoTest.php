@@ -91,7 +91,7 @@ class ExternoTest extends TestCase
     {
         $this->app['cache']->flush();
 
-        return $this->withToken(str_repeat('t', 64))->postJson('/api/v1/status', $x + ['versao_app' => '1.16.0', 'nome' => 'SRV', 'cpu' => 1, 'memoria' => 1, 'ligada_ha' => 1, 'discos' => [['nome' => 'C:', 'total' => 1000, 'uso' => 10]]])->assertOk();
+        return $this->withToken(str_repeat('t', 64))->postJson('http://localhost/api/v1/status', $x + ['versao_app' => '1.16.0', 'nome' => 'SRV', 'cpu' => 1, 'memoria' => 1, 'ligada_ha' => 1, 'discos' => [['nome' => 'C:', 'total' => 1000, 'uso' => 10]]])->assertOk();
     }
 
     private function abertos(string $tipo): int

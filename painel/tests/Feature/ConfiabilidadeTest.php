@@ -229,6 +229,7 @@ class ConfiabilidadeTest extends TestCase
 
     public function test_desligamento_inesperado_e_tela_azul(): void
     {
+        $this->freezeSecond();
         $u = $this->c->unidades()->create(['nome' => 'Loja 4']);
         $a = $this->maquina('A', 'estacao', ['unidade_id' => $u->id]);
         $b = $this->maquina('B', 'servidor', ['unidade_id' => $u->id]);
