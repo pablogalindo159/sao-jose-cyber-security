@@ -22,15 +22,20 @@ class Paises
     {
         $l = [];
         foreach (config('externo.registros') as $r) {
-            $t = Http::timeout(180)->connectTimeout(20)->retry(2, 2000)->get("https://ftp.lacnic.net/pub/stats/$r/delegated-$r-extended-latest")->throw()->body();
+            // Em disco: cada lista tem dezenas de megabytes.
+            $tmp = tempnam(sys_get_temp_dir(), 'sj');
+            Http::timeout(180)->connectTimeout(20)->retry(2, 2000)->sink($tmp)->get("https://ftp.lacnic.net/pub/stats/$r/delegated-$r-extended-latest")->throw();
             $n = count($l);
-            for ($x = strtok($t, "\n"); $x !== false; $x = strtok("\n")) {
+            $f = fopen($tmp, 'rb');
+            while (($x = fgets($f)) !== false) {
                 $c = explode('|', $x);
                 // A lista completa traz também os blocos livres, sem dono.
                 if (($c[2] ?? '') === 'ipv4' && in_array($c[6] ?? '', ['allocated', 'assigned'], true) && preg_match('/^[A-Z]{2}$/', $c[1]) && ($i = ip2long($c[3] ?? '')) !== false && (int) $c[4] > 0) {
                     $l[] = pack('NN', $i, $i + (int) $c[4] - 1).$c[1]; // ordena igual aos números
                 }
             }
+            fclose($f);
+            unlink($tmp);
             if (count($l) === $n) {
                 throw new RuntimeException("A lista $r veio vazia.");
             }

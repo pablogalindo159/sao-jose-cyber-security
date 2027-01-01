@@ -27,7 +27,7 @@ jobs:
         working-directory: painel
         continue-on-error: true
         run: |
-          php artisan sj:paises || true
+          php -d memory_limit=128M artisan sj:paises || true
           cat > /tmp/p.php <<'P'
           $s = app(App\Services\Sonda::class); $p = app(App\Services\Paises::class); $x = app(App\Services\Externo::class);
           foreach (['200.160.2.3', '8.8.8.8', '193.0.6.139', '1.1.1.1', '196.216.2.1'] as $i) echo "$i: ".$p->de($i)."\n";
