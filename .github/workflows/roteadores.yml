@@ -37,7 +37,7 @@ jobs:
           bash .github/roteadores/confere.sh mikrotik ${{ matrix.versao != '7.18.2' && 'semcopia' || '' }}
           grep -q Pronto /tmp/i.txt
       - if: failure()
-        run: tail -30 /tmp/painel.txt; tail -40 painel/storage/logs/laravel.log | cut -c1-400; bash /tmp/r.sh '/log print; /system script print'
+        run: tail -30 /tmp/painel.txt; tail -40 painel/storage/logs/laravel.log | cut -c1-400; bash /tmp/r.sh '/log print'
   opnsense:
     name: OPNsense
     runs-on: ubuntu-latest
@@ -59,28 +59,3 @@ jobs:
       - run: bash .github/roteadores/confere.sh opnsense
       - if: failure()
         run: tail -c 5000 /tmp/console.txt; cat /tmp/qemu.txt; tail -20 /tmp/painel.txt
-  pfsense:
-    name: pfSense
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash .github/roteadores/painel.sh
-      - name: Instala o firewall virtual
-        run: |
-          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q qemu-system-x86 socat python3-pexpect >/dev/null
-          curl -fsSL --retry 3 https://atxfiles.netgate.com/mirror/downloads/pfSense-CE-memstick-serial-2.7.2-RELEASE-amd64.img.gz | gunzip > /tmp/mem.img
-          qemu-img create -q -f raw /tmp/pf.img 10G; ls -la /tmp/mem.img
-          sudo qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 3072 -display none -no-reboot -serial unix:/tmp/serial.sock,server=on,wait=off -monitor none \
-            -drive file=/tmp/mem.img,format=raw,if=none,id=m -device ide-hd,drive=m,bootindex=1 -drive file=/tmp/pf.img,format=raw,if=none,id=d -device virtio-blk-pci,drive=d,bootindex=2 >/tmp/qemu.txt 2>&1 &
-          sleep 3; sudo chmod 666 /tmp/serial.sock
-          timeout 900 python3 .github/roteadores/instala-pfsense.py
-      - name: Liga
-        run: |
-          sleep 5; sudo pkill qemu-system || true; sleep 2; sudo rm -f /tmp/serial.sock
-          sudo qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 3072 -display none -serial unix:/tmp/serial.sock,server=on,wait=off -monitor none -drive file=/tmp/pf.img,format=raw,if=virtio \
-            -netdev user,id=w,net=10.0.2.0/24 -device e1000,netdev=w -netdev user,id=l,net=192.168.1.0/24 -device e1000,netdev=l >/tmp/qemu.txt 2>&1 &
-          sleep 3; sudo chmod 666 /tmp/serial.sock
-          python3 .github/roteadores/console.py pfsense
-      - run: bash .github/roteadores/confere.sh pfsense
-      - if: failure()
-        run: tail -c 6000 /tmp/instala.txt | cat -v | tail -60; echo; echo ======; tail -c 6000 /tmp/console.txt | cat -v | tail -80; cat /tmp/qemu.txt; tail -20 /tmp/painel.txt

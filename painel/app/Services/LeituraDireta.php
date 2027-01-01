@@ -69,11 +69,10 @@ class LeituraDireta
         if ($d->fazer_backup) {
             $h = sprintf('03:%02d:00', $d->id % 60);
             $r[] = ':local r [:pick $v ([:find $v "."] + 1) [:len $v]]';
-            $r[] = ':local n ""';
-            $r[] = ':local i 0';
-            $r[] = ':while (([:pick $r $i ($i + 1)] >= "0") and ([:pick $r $i ($i + 1)] <= "9") and ($i < [:len $r])) do={:set n ($n . [:pick $r $i ($i + 1)]); :set i ($i + 1)}';
+            $r[] = ':local n [:tonum [:pick $r 0 2]]';
+            $r[] = ':if ([:typeof $n] != "num") do={:set n [:tonum [:pick $r 0 1]]}';
             // Só a partir da 7.13 o roteador consegue ler um arquivo grande em partes.
-            $r[] = ':if (($m > 7) or (($m = 7) and ([:tonum $n] >= 13))) do={/system script add name=SJ-DIRETO-COPIA policy=read,write,test,policy,ftp source='.self::ros(self::arquivo('routeros-copia.rsc', $token)).'; /system scheduler add name=SJ-DIRETO-COPIA interval=1d start-time='.$h.' policy=read,write,test,policy,ftp on-event="/system script run SJ-DIRETO-COPIA"; :do {/system script run SJ-DIRETO-COPIA} on-error={:put "A copia da configuracao falhou"}} else={:put "A copia da configuracao precisa do RouterOS 7.13"}';
+            $r[] = ':if (($m > 7) or (($m = 7) and ($n >= 13))) do={/system script add name=SJ-DIRETO-COPIA policy=read,write,test,policy,ftp source='.self::ros(self::arquivo('routeros-copia.rsc', $token)).'; /system scheduler add name=SJ-DIRETO-COPIA interval=1d start-time='.$h.' policy=read,write,test,policy,ftp on-event="/system script run SJ-DIRETO-COPIA"; :do {/system script run SJ-DIRETO-COPIA} on-error={:put "A copia da configuracao falhou"}} else={:put "A copia da configuracao precisa do RouterOS 7.13"}';
         }
         $r[] = '/system script run SJ-DIRETO';
         $r[] = ':put "Pronto: o roteador ja envia os dados ao painel."';
