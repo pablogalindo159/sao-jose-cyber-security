@@ -279,14 +279,23 @@ func lerPedidoLinks(par map[string]string) (p pedidoLinks, err error) {
 }
 
 // O roteador faz tudo sozinho: mede, desvia, volta e confere o reserva, mesmo sem o painel.
+// Roda em laço, com o estado em variáveis locais: as globais exigiriam permissão total no roteador,
+// e guardar em comentário gastaria a memória dele a cada medição.
 func scriptLinks(principal string, r linkROS, p pedidoLinks) string {
 	l := []string{
-		`:global sjRx; :global sjTx; :global sjAlto; :global sjBaixo; :global sjFora`,
+		`:local alto 0; :local baixo 0; :local fora 0`,
+		`:while (true) do={`,
 		`:local rt [/ip route find comment="` + marcaLink + ` reserva"]; :local tt [/ip route find comment="` + marcaLink + ` teste"]`,
-		`:if ([:len $rt]=0) do={:error "sem rota"}`,
+		`:if ([:len $rt]=0) do={:error "fim"}`,
 	}
+	ler := func(n string) string {
+		return `:local rx` + n + ` [/interface get [find name="` + principal + `"] rx-byte]; :local tx` + n + ` [/interface get [find name="` + principal + `"] tx-byte]`
+	}
+	espera := fmt.Sprintf(`:delay %ds`, cicloLinks)
 	if p.excesso {
-		l = append(l, `:local rx [/interface get [find name="`+principal+`"] rx-byte]; :local tx [/interface get [find name="`+principal+`"] tx-byte]`)
+		l = append(l, ler("a"), espera, ler("b"))
+	} else {
+		l = append(l, espera)
 	}
 	if r.dhcp {
 		// O provedor pode trocar o gateway.
@@ -297,25 +306,30 @@ func scriptLinks(principal string, r linkROS, p pedidoLinks) string {
 		`:local ok false`,
 		`:do {:if ([/ping `+alvoTeste+` count=2]>0) do={:set ok true}} on-error={}`,
 		`:if (!$ok) do={:do {:resolve "www.google.com" server=`+alvoTeste+`; :set ok true} on-error={}}`,
-		`:if ($ok) do={:set sjFora 0} else={:if ([:typeof $sjFora]="num") do={:set sjFora ($sjFora+1)} else={:set sjFora 1}}`,
-		`:if ($sjFora>1) do={:if (![/ip route get $rt disabled]) do={/ip route disable $rt; :log warning "`+marcaLink+`: reserva sem internet, tudo no principal"}} else={:if ($ok && [/ip route get $rt disabled]) do={/ip route enable $rt; :log warning "`+marcaLink+`: reserva voltou"}}`)
+		`:if ($ok) do={:set fora 0} else={:set fora ($fora+1)}`,
+		`:if ($fora>1) do={:if (![/ip route get $rt disabled]) do={/ip route disable $rt; :log warning "`+marcaLink+`: reserva sem internet, tudo no principal"}}`,
+		`:if ($ok && [/ip route get $rt disabled]) do={/ip route enable $rt; :log warning "`+marcaLink+`: reserva voltou"}`)
 	if p.excesso {
 		bytes := func(mbps float64, pc int) string {
 			return strconv.FormatInt(int64(mbps*1e6/8*float64(cicloLinks)*float64(pc)/100), 10)
 		}
 		l = append(l,
 			`:local ex [/ip firewall mangle find comment="`+marcaLink+` excesso"]`,
-			`:if ([:typeof $sjRx]="num") do={`,
-			`:local dr ($rx-$sjRx); :local dt ($tx-$sjTx)`,
+			`:local dr ($rxb-$rxa); :local dt ($txb-$txa)`,
+			// Negativo: o contador zerou porque o link reconectou.
 			`:if (($dr>=0) && ($dt>=0)) do={`,
-			`:if (($dr>`+bytes(p.down, p.liga)+`) || ($dt>`+bytes(p.up, p.liga)+`)) do={:set sjAlto ($sjAlto+1); :set sjBaixo 0} else={:set sjAlto 0; :if (($dr<`+bytes(p.down, p.volta)+`) && ($dt<`+bytes(p.up, p.volta)+`)) do={:set sjBaixo ($sjBaixo+1)} else={:set sjBaixo 0}}`,
-			`}} else={:set sjAlto 0; :set sjBaixo 0}`,
-			`:set sjRx $rx; :set sjTx $tx`,
-			`:if (($sjAlto>=4) && ($sjFora=0) && [/ip firewall mangle get $ex disabled]) do={/ip firewall mangle enable $ex; :log warning "`+marcaLink+`: principal cheio, desviando"}`,
-			`:if ((($sjBaixo>=20) || ($sjFora>1)) && (![/ip firewall mangle get $ex disabled])) do={/ip firewall mangle disable $ex; :log warning "`+marcaLink+`: desvio encerrado"}`)
+			`:if (($dr>`+bytes(p.down, p.liga)+`) || ($dt>`+bytes(p.up, p.liga)+`)) do={:set alto ($alto+1)} else={:set alto 0}`,
+			`:if (($dr<`+bytes(p.down, p.volta)+`) && ($dt<`+bytes(p.up, p.volta)+`)) do={:set baixo ($baixo+1)} else={:set baixo 0}`,
+			`}`,
+			`:local lig (![/ip firewall mangle get $ex disabled])`,
+			`:if (($alto>=4) && ($fora=0) && (!$lig)) do={/ip firewall mangle enable $ex; :log warning "`+marcaLink+`: principal cheio, desviando"}`,
+			`:if ((($baixo>=20) || ($fora>1)) && $lig) do={/ip firewall mangle disable $ex; :log warning "`+marcaLink+`: desvio encerrado"}`)
 	}
-	return strings.Join(l, "\r\n")
+	return strings.Join(append(l, `}`), "\r\n")
 }
+
+// Liga o laço, e liga de novo se ele parar ou o roteador reiniciar.
+const agendaLinks = `:if ([:len [/system script job find script="` + marcaLink + `"]]=0) do={/system script run ` + marcaLink + `}`
 
 func (m *routeros) somar(rota string, a ...string) error {
 	_, err := m.executar(append([]string{rota + "/add"}, a...)...)
@@ -337,6 +351,11 @@ func (m *routeros) limparLinks() error {
 			if _, err := m.executar(r+"/remove", "=.id="+x[".id"]); err != nil && !strings.Contains(err.Error(), "no such item") {
 				erros = errors.Join(erros, fmt.Errorf("%s: %w", r, err))
 			}
+		}
+	}
+	if l, err := m.executar("/system/script/job/print", "?script="+marcaLink); err == nil {
+		for _, x := range l {
+			_, _ = m.executar("/system/script/job/remove", "=.id="+x[".id"])
 		}
 	}
 	// Endereços que o DNS pôs nas listas: sairiam sozinhos, mas só quando vencessem.
@@ -597,7 +616,7 @@ func (m *routeros) instalarLinks(p pedidoLinks) error {
 	if err := m.provarReserva(); err != nil {
 		return desfaz(err)
 	}
-	if err := m.somar("/system/scheduler", "=name="+marcaLink, fmt.Sprintf("=interval=%ds", cicloLinks), "=policy=read,write,test", "=on-event=/system script run "+marcaLink); err != nil {
+	if err := m.somar("/system/scheduler", "=name="+marcaLink, fmt.Sprintf("=interval=%ds", cicloLinks), "=policy=read,write,test", "=on-event="+agendaLinks); err != nil {
 		return desfaz(err)
 	}
 	return nil

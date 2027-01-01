@@ -44,22 +44,8 @@ func TestLinksNoRouterOSReal(t *testing.T) {
 	}
 	defer func() {
 		if t.Failed() {
-			e, _ := m.executar("/system/script/environment/print")
-			t.Log("AMBIENTE", e)
-			sc, _ := m.um("/system/script", "?name="+marcaLink)
-			ag, _ := m.executar("/system/scheduler/print")
-			t.Log("AGENDA", ag)
-			l, err := m.executar("/system/script/run", "=.id="+sc[".id"])
-			t.Log("RODAR", sc["run-count"], sc["invalid"], sc["last-started"], l, err)
-			// Acha a linha que o roteador não aceita.
-			linhas := strings.Split(sc["source"], "\r\n")
-			for i := range linhas {
-				l, err := m.executar("/execute", "=script="+strings.Join(linhas[:i+1], "\r\n")+"\r\n:log info \"LINHA "+fmt.Sprint(i)+" ok\"")
-				if err != nil {
-					t.Log("LINHA", i, err, l)
-				}
-				time.Sleep(4 * time.Second)
-			}
+			jb, _ := m.executar("/system/script/job/print")
+			t.Log("LACOS", jb)
 			logs()
 		}
 	}()
@@ -158,12 +144,6 @@ func TestLinksNoRouterOSReal(t *testing.T) {
 		}
 	}
 	if !d.Desvio.Agora {
-		e, _ := m.executar("/system/script/environment/print")
-		t.Log(e)
-		sc, _ := m.um("/system/script", "?name="+marcaLink)
-		_, err := m.executar("/system/script/run", "=.id="+sc[".id"])
-		t.Log("script:", sc["run-count"], err)
-		t.Log(sc["source"])
 		t.Fatal("encheu e não desviou")
 	}
 	if d.Desvio.Sites == 0 {
