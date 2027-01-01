@@ -46,6 +46,7 @@ var (
 	cicloLinks  = 30 // segundos entre medições no roteador
 	tempoGuarda = 4 * time.Minute
 	testarSaida = saidaDoPainel
+	esperaRegra = 3 * time.Second // o RouterOS aplica regra nova com atraso
 )
 
 // Conexão nova até o painel: prova que esta máquina continua com internet.
@@ -531,6 +532,7 @@ func (m *routeros) provarReserva() error {
 	if err := m.somar("/ip/firewall/mangle", "=chain=prerouting", "=action=mark-connection", "=new-connection-mark="+marcaCon, "=passthrough=yes", "=connection-state=new", "=connection-mark=no-mark", "=src-address="+eu, "=dst-address-type=!local", "=dst-address-list=!SJ-LOCAIS", "=place-before="+antes, "=comment="+marcaLink+" prova"); err != nil {
 		return err
 	}
+	time.Sleep(esperaRegra)
 	falha := testarSaida()
 	// Os contadores do roteador demoram um pouco a aparecer.
 	var n, nat map[string]string
@@ -549,7 +551,7 @@ func (m *routeros) provarReserva() error {
 	case err != nil:
 		return err
 	case num(n["packets"]) == 0:
-		return fmt.Errorf("esta máquina não sai para a internet por este roteador, então não consegui testar o link %v %v", n, nat)
+		return errors.New("esta máquina não sai para a internet por este roteador, então não consegui testar o link")
 	case falha != nil:
 		return fmt.Errorf("o link reserva não chegou até o painel: %w", falha)
 	case num(nat["packets"]) == 0:
@@ -650,6 +652,7 @@ func linksRouterOS(a Alvo, tipo string, par map[string]string) error {
 		if err := tudo("enable"); err != nil {
 			return err
 		}
+		time.Sleep(esperaRegra)
 		if err := testarSaida(); err != nil {
 			_ = tudo("disable")
 			return errors.Join(fmt.Errorf("sem internet pelo outro link, voltei ao anterior: %w", err), m.remover("/system/scheduler", "?name="+guardaLink))
