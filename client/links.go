@@ -281,12 +281,13 @@ func lerPedidoLinks(par map[string]string) (p pedidoLinks, err error) {
 // O roteador faz tudo sozinho: mede, desvia, volta e confere o reserva, mesmo sem o painel.
 // Roda em laço, com o estado em variáveis locais: as globais exigiriam permissão total no roteador,
 // e guardar em comentário gastaria a memória dele a cada medição.
-func scriptLinks(principal string, r linkROS, p pedidoLinks) string {
+// "vez" identifica a montagem: o laço antigo termina sozinho quando ela muda.
+func scriptLinks(vez, principal string, r linkROS, p pedidoLinks) string {
 	l := []string{
 		`:local alto 0; :local baixo 0; :local fora 0`,
 		`:while (true) do={`,
 		`:local rt [/ip route find comment="` + marcaLink + ` reserva"]; :local tt [/ip route find comment="` + marcaLink + ` teste"]`,
-		`:if ([:len $rt]=0) do={:error "fim"}`,
+		`:if (([:len $rt]=0) || ([:len [/system scheduler find comment="`+vez+`"]]=0)) do={:error "fim"}`,
 	}
 	ler := func(n string) string {
 		return `:local rx` + n + ` [/interface get [find name="` + principal + `"] rx-byte]; :local tx` + n + ` [/interface get [find name="` + principal + `"] tx-byte]`
@@ -351,11 +352,6 @@ func (m *routeros) limparLinks() error {
 			if _, err := m.executar(r+"/remove", "=.id="+x[".id"]); err != nil && !strings.Contains(err.Error(), "no such item") {
 				erros = errors.Join(erros, fmt.Errorf("%s: %w", r, err))
 			}
-		}
-	}
-	if l, err := m.executar("/system/script/job/print", "?script="+marcaLink); err == nil {
-		for _, x := range l {
-			_, _ = m.executar("/system/script/job/remove", "=.id="+x[".id"])
 		}
 	}
 	// Endereços que o DNS pôs nas listas: sairiam sozinhos, mas só quando vencessem.
@@ -438,7 +434,7 @@ func (m *routeros) conferirAntes(reserva string) (pri, res linkROS, err error) {
 	return
 }
 
-func (m *routeros) montarLinks(pri, res linkROS, p pedidoLinks) error {
+func (m *routeros) montarLinks(vez string, pri, res linkROS, p pedidoLinks) error {
 	c := func(s string) string { return "=comment=" + marcaLink + " " + s }
 	gw := res.proximo
 	passos := [][]string{
@@ -526,7 +522,7 @@ func (m *routeros) montarLinks(pri, res linkROS, p pedidoLinks) error {
 		}
 	}
 	passos = append(passos, nat,
-		[]string{"/system/script", "=name=" + marcaLink, "=policy=read,write,test", "=source=" + scriptLinks(pri.ID, res, p)})
+		[]string{"/system/script", "=name=" + marcaLink, "=policy=read,write,test", "=source=" + scriptLinks(vez, pri.ID, res, p)})
 	for _, x := range passos {
 		if err := m.somar(x[0], x[1:]...); err != nil {
 			if strings.Contains(err.Error(), "permission") {
@@ -610,13 +606,14 @@ func (m *routeros) instalarLinks(p pedidoLinks) error {
 	if err := m.armarGuarda(); err != nil {
 		return desfaz(err)
 	}
-	if err := m.montarLinks(pri, res, p); err != nil {
+	vez := fmt.Sprintf("%s %d", marcaLink, time.Now().UnixNano())
+	if err := m.montarLinks(vez, pri, res, p); err != nil {
 		return desfaz(err)
 	}
 	if err := m.provarReserva(); err != nil {
 		return desfaz(err)
 	}
-	if err := m.somar("/system/scheduler", "=name="+marcaLink, fmt.Sprintf("=interval=%ds", cicloLinks), "=policy=read,write,test", "=on-event="+agendaLinks); err != nil {
+	if err := m.somar("/system/scheduler", "=name="+marcaLink, "=comment="+vez, fmt.Sprintf("=interval=%ds", cicloLinks), "=policy=read,write,test", "=on-event="+agendaLinks); err != nil {
 		return desfaz(err)
 	}
 	return nil
