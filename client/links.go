@@ -226,7 +226,8 @@ func lerLinksROS(m *routeros, d *Dados) {
 		v.Sites = len(s)
 	}
 	d.Desvio = v
-	if v.Tudo && !v.Parado {
+	no := slices.IndexFunc(d.Links, func(l Link) bool { return l.ID == v.Reserva && l.OK })
+	if v.Tudo && !v.Parado && no >= 0 {
 		for i := range d.Links {
 			d.Links[i].Uso = d.Links[i].ID == v.Reserva
 		}
@@ -290,14 +291,14 @@ func scriptLinks(principal string, r linkROS, p pedidoLinks) string {
 	if r.dhcp {
 		// O provedor pode trocar o gateway.
 		l = append(l, `:local g [/ip dhcp-client get [find interface="`+r.ID+`"] gateway]`,
-			`:if ([:typeof $g]="ip" or [:len $g]>6) do={:local n ([:tostr $g]."%`+r.ID+`"); :if ([:tostr [/ip route get $tt gateway]]!=$n) do={/ip route set $rt gateway=$n; /ip route set $tt gateway=$n}}`)
+			`:if ([:len [:tostr $g]]>6) do={:local n ([:tostr $g]."%`+r.ID+`"); :if ([:tostr [/ip route get $tt gateway]]!=$n) do={/ip route set $rt gateway=$n; /ip route set $tt gateway=$n}}`)
 	}
 	l = append(l,
 		`:local ok false`,
 		`:do {:if ([/ping `+alvoTeste+` count=2]>0) do={:set ok true}} on-error={}`,
 		`:if (!$ok) do={:do {:resolve "www.google.com" server=`+alvoTeste+`; :set ok true} on-error={}}`,
 		`:if ($ok) do={:set sjFora 0} else={:if ([:typeof $sjFora]="num") do={:set sjFora ($sjFora+1)} else={:set sjFora 1}}`,
-		`:if ($sjFora>1) do={:if (![/ip route get $rt disabled]) do={/ip route disable $rt; :log warning "`+marcaLink+`: reserva sem internet, tudo no principal"}} else={:if ($ok and [/ip route get $rt disabled]) do={/ip route enable $rt; :log warning "`+marcaLink+`: reserva voltou"}}`)
+		`:if ($sjFora>1) do={:if (![/ip route get $rt disabled]) do={/ip route disable $rt; :log warning "`+marcaLink+`: reserva sem internet, tudo no principal"}} else={:if ($ok && [/ip route get $rt disabled]) do={/ip route enable $rt; :log warning "`+marcaLink+`: reserva voltou"}}`)
 	if p.excesso {
 		bytes := func(mbps float64, pc int) string {
 			return strconv.FormatInt(int64(mbps*1e6/8*float64(cicloLinks)*float64(pc)/100), 10)
@@ -306,12 +307,12 @@ func scriptLinks(principal string, r linkROS, p pedidoLinks) string {
 			`:local ex [/ip firewall mangle find comment="`+marcaLink+` excesso"]`,
 			`:if ([:typeof $sjRx]="num") do={`,
 			`:local dr ($rx-$sjRx); :local dt ($tx-$sjTx)`,
-			`:if ($dr>=0 and $dt>=0) do={`,
-			`:if ($dr>`+bytes(p.down, p.liga)+` or $dt>`+bytes(p.up, p.liga)+`) do={:set sjAlto ($sjAlto+1); :set sjBaixo 0} else={:set sjAlto 0; :if ($dr<`+bytes(p.down, p.volta)+` and $dt<`+bytes(p.up, p.volta)+`) do={:set sjBaixo ($sjBaixo+1)} else={:set sjBaixo 0}}`,
+			`:if (($dr>=0) && ($dt>=0)) do={`,
+			`:if (($dr>`+bytes(p.down, p.liga)+`) || ($dt>`+bytes(p.up, p.liga)+`)) do={:set sjAlto ($sjAlto+1); :set sjBaixo 0} else={:set sjAlto 0; :if (($dr<`+bytes(p.down, p.volta)+`) && ($dt<`+bytes(p.up, p.volta)+`)) do={:set sjBaixo ($sjBaixo+1)} else={:set sjBaixo 0}}`,
 			`}} else={:set sjAlto 0; :set sjBaixo 0}`,
 			`:set sjRx $rx; :set sjTx $tx`,
-			`:if ($sjAlto>=4 and $sjFora=0 and [/ip firewall mangle get $ex disabled]) do={/ip firewall mangle enable $ex; :log warning "`+marcaLink+`: principal cheio, desviando"}`,
-			`:if (($sjBaixo>=20 or $sjFora>1) and ![/ip firewall mangle get $ex disabled]) do={/ip firewall mangle disable $ex; :log warning "`+marcaLink+`: desvio encerrado"}`)
+			`:if (($sjAlto>=4) && ($sjFora=0) && [/ip firewall mangle get $ex disabled]) do={/ip firewall mangle enable $ex; :log warning "`+marcaLink+`: principal cheio, desviando"}`,
+			`:if ((($sjBaixo>=20) || ($sjFora>1)) && (![/ip firewall mangle get $ex disabled])) do={/ip firewall mangle disable $ex; :log warning "`+marcaLink+`: desvio encerrado"}`)
 	}
 	return strings.Join(l, "\r\n")
 }
@@ -447,6 +448,8 @@ func (m *routeros) montarLinks(pri, res linkROS, p pedidoLinks) error {
 		[]string{"/ip/route", "=dst-address=0.0.0.0/0", "=gateway=" + gw, "=routing-table=" + marcaCon, "=distance=1", c("reserva")},
 		// Se o reserva cair, o que foi desviado volta pelo principal.
 		[]string{"/ip/route", "=dst-address=" + alvoTeste + "/32", "=gateway=" + gw, "=distance=1", c("teste")},
+		// Sem isto, com o reserva fora do ar o teste sairia pelo principal e passaria.
+		[]string{"/ip/route", "=dst-address=" + alvoTeste + "/32", "=blackhole=", "=distance=2", c("muro")},
 	)
 	if pri.proximo != "" {
 		passos = append(passos, []string{"/ip/route", "=dst-address=0.0.0.0/0", "=gateway=" + pri.proximo, "=routing-table=" + marcaCon, "=distance=2", c("volta")})

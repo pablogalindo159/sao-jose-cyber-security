@@ -106,7 +106,7 @@ func TestLinksNoRouterOSReal(t *testing.T) {
 	id, _ := m.um("/interface", "?name=ether2")
 	_, _ = m.executar("/interface/disable", "=.id="+id[".id"])
 	time.Sleep(25 * time.Second)
-	if ver("reserva caiu"); por() != "ether1" {
+	if d = ver("reserva caiu"); !d.Desvio.Parado || d.Links[1].OK || !d.Links[0].Uso || por() != "ether1" {
 		t.Fatal("não voltou ao principal")
 	}
 	_, _ = m.executar("/interface/enable", "=.id="+id[".id"])
@@ -142,6 +142,12 @@ func TestLinksNoRouterOSReal(t *testing.T) {
 		}
 	}
 	if !d.Desvio.Agora {
+		e, _ := m.executar("/system/script/environment/print")
+		t.Log(e)
+		sc, _ := m.um("/system/script", "?name="+marcaLink)
+		_, err := m.executar("/system/script/run", "=.id="+sc[".id"])
+		t.Log("script:", sc["run-count"], err)
+		t.Log(sc["source"])
 		t.Fatal("encheu e não desviou")
 	}
 	if d.Desvio.Sites == 0 {
