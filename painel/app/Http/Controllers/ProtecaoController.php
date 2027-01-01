@@ -42,7 +42,7 @@ class ProtecaoController extends Controller
     public function opcoes(Request $r, Cliente $cliente)
     {
         $d = $r->validate(['ligada' => 'nullable|boolean', 'ransomware' => 'nullable|in:avisar,isolar']);
-        $o = $r->boolean('ligada') ? ['ransomware' => $d['ransomware'] ?? 'avisar', 'bloquear' => $r->boolean('bloquear'), 'corrigir' => $r->boolean('corrigir'), 'ia' => $r->boolean('ia')] : null;
+        $o = $r->boolean('ligada') ? ['ransomware' => $d['ransomware'] ?? 'avisar', 'desligar' => ($d['ransomware'] ?? '') === 'isolar' && $r->boolean('desligar'), 'bloquear' => $r->boolean('bloquear'), 'corrigir' => $r->boolean('corrigir'), 'ia' => $r->boolean('ia')] : null;
         $cliente->forceFill(['protecao' => $o])->save();
         Auditoria::registrar('Resposta automática '.($o ? 'configurada' : 'desligada'), $cliente->nome, $o ?? []);
 

@@ -339,6 +339,9 @@ class Avaliador
             case 'ransomware':
                 $this->abrir($alvo, 'ransomware', 'critica', 'Sinal de ransomware: '.mb_substr((string) $ev->detalhe, 0, 150), 'seguranca');
                 break;
+            case 'ransomware_desligou':
+                $this->abrir($alvo, 'ransomware_off', 'critica', 'Computador desligado para parar a criptografia: '.mb_substr((string) $ev->detalhe, 0, 120), 'seguranca');
+                break;
             case 'ameaca':
                 $this->abrir($alvo, 'am:'.substr(sha1((string) $ev->detalhe), 0, 10), 'critica', 'Ameaça encontrada: '.mb_substr((string) $ev->detalhe, 0, 120), 'seguranca');
                 break;

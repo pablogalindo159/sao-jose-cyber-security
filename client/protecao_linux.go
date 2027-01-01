@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -79,6 +80,20 @@ func isolarRede(ips []netip.Addr, porta int) error {
 	regra("d", "")
 	b.WriteString(" chain passagem {\n  type filter hook forward priority -200; policy drop;\n }\n}\n")
 	return nft(b.String())
+}
+
+func desligarMaquina(string) error {
+	c, err := exec.LookPath("systemctl")
+	if err != nil {
+		return err
+	}
+	// O tempo curto deixa o aviso chegar ao painel.
+	time.AfterFunc(10*time.Second, func() {
+		if b, err := exec.Command(c, "poweroff").CombinedOutput(); err != nil {
+			registrar("Não desligou: %s %s", err, cortar(string(b), 150))
+		}
+	})
+	return nil
 }
 
 func liberarRede() error {

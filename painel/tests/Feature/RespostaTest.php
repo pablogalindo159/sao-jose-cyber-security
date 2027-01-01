@@ -120,6 +120,25 @@ class RespostaTest extends TestCase
         $this->contato()->assertJsonPath('protecao.ransomware', 'avisar');
     }
 
+    public function test_desligar_so_com_isolar_e_avisa(): void
+    {
+        $this->ligar();
+        $this->contato()->assertJsonPath('protecao.desligar', false);
+        $this->como();
+        $this->post("/protecao/clientes/{$this->c->id}", ['ligada' => 1, 'ransomware' => 'avisar', 'desligar' => 1])->assertSessionHasNoErrors();
+        $this->contato()->assertJsonPath('protecao.desligar', false);
+        $this->post("/protecao/clientes/{$this->c->id}", ['ligada' => 1, 'ransomware' => 'isolar', 'desligar' => 1])->assertSessionHasNoErrors();
+        $this->get('/protecao')->assertOk()->assertSee('Desligar o computador se a criptografia continuar');
+        $iso = ['isolada' => true, 'local' => true, 'motivo' => 'isca alterada', 'bloqueios' => []];
+        $this->contato($iso, ['eventos' => [['tipo' => 'ransomware', 'detalhe' => 'isca alterada', 'quantidade' => 1]]])->assertJsonPath('protecao.desligar', true);
+        $this->contato($iso, ['eventos' => [['tipo' => 'ransomware_desligou', 'detalhe' => '20 documentos renomeados', 'quantidade' => 1]]])->assertOk();
+        $i = Incidente::where('tipo', 'ransomware_off')->sole();
+        $this->assertSame(['critica', 'Computador desligado para parar a criptografia: 20 documentos renomeados'], [$i->severidade, $i->titulo]);
+        $this->assertTrue(Aviso::where('texto', 'like', '%desligado para parar%')->exists());
+        $this->m->update(['nunca_isolar' => true]);
+        $this->contato($iso)->assertJsonPath('protecao.desligar', false);
+    }
+
     public function test_ataque_de_senha_bloqueia_na_maquina_e_no_roteador_e_vence(): void
     {
         $this->ligar();

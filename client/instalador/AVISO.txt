@@ -32,5 +32,5 @@ REGISTRO DE ARQUIVOS (só quando contratado)
 Nas pastas escolhidas pela empresa, o programa registra quem apagou, alterou ou renomeou cada arquivo, de qual computador e quando. O nome do arquivo é enviado; o conteúdo, nunca.
 
 PROTEÇÃO AUTOMÁTICA (só quando contratada)
-Para conter ataques e ransomware, o programa pode bloquear um endereço, corrigir uma configuração insegura ou tirar este computador da rede até a nossa equipe avaliar. Ele cria arquivos chamados "nao_apagar_protecao_sj" nas pastas protegidas: não apague. O conteúdo dos seus documentos não é enviado.
+Para conter ataques e ransomware, o programa pode bloquear um endereço, corrigir uma configuração insegura ou tirar este computador da rede até a nossa equipe avaliar ou, se um vírus continuar alterando os arquivos, desligá-lo. Ele cria arquivos chamados "nao_apagar_protecao_sj" nas pastas protegidas: não apague. O conteúdo dos seus documentos não é enviado.
 Se o computador ficar sem rede, ligue: (41) 3283-0558.

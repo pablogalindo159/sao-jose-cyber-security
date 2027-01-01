@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -27,6 +28,7 @@ func protecaoTeste(t *testing.T) (*Protecao, *redeFalsa) {
 	pastaProtecao = func() string { return filepath.Join(d, "protecao") }
 	f := &redeFalsa{}
 	p := novaProtecao("http://127.0.0.1:9")
+	p.desligar = func(string) error { t.Error("não deveria desligar"); return nil }
 	p.isolar = func(ips []netip.Addr, porta int) error {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -150,6 +152,87 @@ func TestRansomwareIsolaEVolta(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(d, nomesIscas[1])); err == nil {
 		t.Error("desligar deveria tirar as iscas")
 	}
+}
+
+func TestDesligaSoSeContinuar(t *testing.T) {
+	antes := esperaAposIsolar
+	esperaAposIsolar = 2 * time.Second
+	t.Cleanup(func() { esperaAposIsolar = antes })
+	ataque := func(l []string, ext string) {
+		for _, x := range l {
+			b := make([]byte, 64)
+			_, _ = rand.Read(b)
+			_ = os.WriteFile(x, b, 0o644)
+			_ = os.Rename(x, x+ext)
+		}
+	}
+	preparar := func(t *testing.T, desligar bool) (*Protecao, *redeFalsa, []string, *atomic.Int32) {
+		p, f := protecaoTeste(t)
+		var n atomic.Int32
+		p.desligar = func(string) error { n.Add(1); return nil }
+		d := pastaComum(t)
+		docs := documentos(t, d, 150)
+		p.ajustar(&ConfProtecao{Ransomware: "isolar", Desligar: desligar, Pastas: []string{d}}, nil)
+		time.Sleep(500 * time.Millisecond)
+		ataque(docs[:50], ".lockz")
+		esperar(t, "isolamento", f.estado)
+		return p, f, docs, &n
+	}
+	t.Run("parou", func(t *testing.T) {
+		p, _, docs, n := preparar(t, true)
+		// O que já vinha pela rede termina dentro da espera; depois, só trabalho normal.
+		ataque(docs[50:80], ".lockz")
+		time.Sleep(3 * time.Second)
+		for _, x := range docs[80:] {
+			_ = os.WriteFile(x, []byte("%PDF-1.7 salvo depois"), 0o644)
+		}
+		time.Sleep(4 * time.Second)
+		if n.Load() != 0 || p.g.Desligou != "" {
+			t.Fatal("desligou sem a criptografia continuar")
+		}
+	})
+	t.Run("continuou", func(t *testing.T) {
+		p, f, docs, n := preparar(t, true)
+		p.tirarEventos()
+		time.Sleep(3 * time.Second)
+		ataque(docs[50:100], ".lockz")
+		esperar(t, "desligamento", func() bool { return n.Load() == 1 })
+		ev := p.tirarEventos()
+		if len(ev) != 1 || ev[0].Tipo != "ransomware_desligou" {
+			t.Fatalf("%+v", ev)
+		}
+		// Ao ligar de novo: isolada, avisa e não desliga outra vez.
+		p.encerrar()
+		q := novaProtecao(p.painel)
+		q.isolar, q.liberar, q.bloquear, q.desligar = p.isolar, p.liberar, p.bloquear, p.desligar
+		q.carregar()
+		defer q.encerrar()
+		if ev := q.tirarEventos(); len(ev) != 1 || ev[0].Tipo != "ransomware_desligou" {
+			t.Fatalf("%+v", ev)
+		}
+		time.Sleep(500 * time.Millisecond)
+		ataque(docs[100:], ".lockz")
+		time.Sleep(5 * time.Second)
+		if n.Load() != 1 || !f.estado() {
+			t.Fatalf("desligou %d vezes", n.Load())
+		}
+		// Liberada pelo painel, a proteção volta inteira.
+		e := q.situacao(nil)
+		e.Local = false
+		q.ajustar(&q.g.Conf, e)
+		if q.g.Desligou != "" || q.g.Isolada {
+			t.Error("liberar deveria limpar")
+		}
+	})
+	t.Run("opcao desligada", func(t *testing.T) {
+		_, _, docs, n := preparar(t, false)
+		time.Sleep(3 * time.Second)
+		ataque(docs[50:], ".lockz")
+		time.Sleep(4 * time.Second)
+		if n.Load() != 0 {
+			t.Fatal("desligou sem a opção")
+		}
+	})
 }
 
 func TestIscaEConteudoEmbaralhado(t *testing.T) {

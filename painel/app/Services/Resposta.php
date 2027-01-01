@@ -23,7 +23,7 @@ use Throwable;
  */
 class Resposta
 {
-    public const PADRAO = ['ransomware' => 'avisar', 'bloquear' => false, 'corrigir' => false, 'ia' => false];
+    public const PADRAO = ['ransomware' => 'avisar', 'desligar' => false, 'bloquear' => false, 'corrigir' => false, 'ia' => false];
 
     public function __construct(private Notificador $avisos) {}
 
@@ -116,7 +116,7 @@ class Resposta
         }
 
         return [
-            'ransomware' => ! $o ? '' : ($m->nunca_isolar ? 'avisar' : $o['ransomware']), 'isolar' => $l->contains('tipo', 'isolar'),
+            'ransomware' => ! $o ? '' : ($m->nunca_isolar ? 'avisar' : $o['ransomware']), 'desligar' => $o && ! $m->nunca_isolar && $o['ransomware'] === 'isolar' && $o['desligar'], 'isolar' => $l->contains('tipo', 'isolar'),
             'bloqueios' => $l->where('tipo', 'bloquear_ip')->pluck('valor')->unique()->sort()->values()->all(), 'pastas' => $m->pastas_protegidas ?? [],
         ];
     }

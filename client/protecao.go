@@ -27,6 +27,7 @@ import (
 
 type ConfProtecao struct {
 	Ransomware string   `json:"ransomware"` // "avisar" ou "isolar"
+	Desligar   bool     `json:"desligar"`   // desliga se a criptografia continuar depois de isolar
 	Isolar     bool     `json:"isolar"`
 	Bloqueios  []string `json:"bloqueios"`
 	Pastas     []string `json:"pastas"`
@@ -55,6 +56,7 @@ type guardado struct {
 	Motivo    string       `json:"motivo"`
 	Local     bool         `json:"local"`
 	Bloqueios []string     `json:"bloqueios"`
+	Desligou  string       `json:"desligou,omitempty"` // motivo; só desliga uma vez por isolamento
 }
 
 type Protecao struct {
@@ -70,15 +72,17 @@ type Protecao struct {
 	vigia    *vigia
 	parar    context.CancelFunc
 	rodando  sync.WaitGroup
+	atento   time.Time // a partir daqui, sinal novo significa que isolar não bastou
 
 	// Trocados nos testes.
 	isolar   func(ips []netip.Addr, porta int) error
 	liberar  func() error
 	bloquear func([]string) error
+	desligar func(motivo string) error
 }
 
 func novaProtecao(painel string) *Protecao {
-	return &Protecao{painel: painel, acorda: make(chan struct{}, 1), isolar: isolarRede, liberar: liberarRede, bloquear: bloquearIPs}
+	return &Protecao{painel: painel, acorda: make(chan struct{}, 1), isolar: isolarRede, liberar: liberarRede, bloquear: bloquearIPs, desligar: desligarMaquina}
 }
 
 func arquivoProtecao() string { return filepath.Join(pastaProtecao(), "protecao.json") }
@@ -104,6 +108,9 @@ func (p *Protecao) carregar() {
 	p.ligada = true
 	if p.g.Isolada {
 		p.aplicarIsolamento()
+	}
+	if p.g.Desligou != "" {
+		p.eventos = append(p.eventos, Evento{Tipo: "ransomware_desligou", Detalhe: cortar("ligado de novo e ainda isolado. Motivo: "+p.g.Desligou, 240), Quantidade: 1})
 	}
 	if len(p.g.Bloqueios) > 0 {
 		_ = p.bloquear(p.g.Bloqueios)
@@ -182,9 +189,52 @@ func (p *Protecao) ransomware(motivo string) {
 			registrar("Máquina isolada da rede")
 		}
 	}
+	// Vale também quando isolar falhou: aí é ainda mais importante parar.
+	if p.g.Conf.Ransomware == "isolar" && p.g.Conf.Desligar && p.g.Desligou == "" {
+		p.atento = time.Now().Add(esperaAposIsolar)
+		if p.vigia != nil {
+			p.vigia.armar(p.atento)
+		}
+	}
 	p.gravar()
 	p.mu.Unlock()
 	p.avisarJa()
+}
+
+// Chamar com mu preso.
+func (p *Protecao) desarmar() {
+	p.atento = time.Time{}
+	if p.vigia != nil {
+		p.vigia.armar(time.Time{})
+	}
+}
+
+// continua é chamado quando surge sinal novo depois do isolamento: o vírus está nesta máquina.
+func (p *Protecao) continua(motivo string) {
+	p.mu.Lock()
+	defer p.avisarJa()
+	defer p.mu.Unlock()
+	if p.g.Conf.Ransomware != "isolar" || !p.g.Conf.Desligar || p.g.Desligou != "" {
+		return
+	}
+	motivo = cortar(motivo, 180)
+	registrar("A criptografia continuou, desligando: %s", motivo)
+	// Grava antes: ao ligar de novo, não entra em ciclo de desligamento.
+	p.g.Desligou = motivo
+	p.gravar()
+	if err := p.desligar(motivo); err != nil {
+		p.g.Desligou = ""
+		p.erro = cortar("Não desligou: "+err.Error(), 240)
+		registrar("Proteção: %s", p.erro)
+		p.atento = time.Now().Add(esperaAposIsolar)
+		if p.vigia != nil {
+			p.vigia.armar(p.atento)
+		}
+		p.gravar()
+		return
+	}
+	p.atento = time.Time{}
+	p.eventos = append(p.eventos, Evento{Tipo: "ransomware_desligou", Detalhe: motivo, Quantidade: 1})
 }
 
 func (p *Protecao) tirarEventos() []Evento {
@@ -246,7 +296,8 @@ func (p *Protecao) ajustar(c *ConfProtecao, enviado *EstadoProtecao) {
 		if err := p.liberar(); err != nil {
 			p.erro = cortar("Não voltou ao normal: "+err.Error(), 240)
 		} else {
-			p.g.Isolada, p.g.Local, p.g.Motivo, p.erro = false, false, "", ""
+			p.g.Isolada, p.g.Local, p.g.Motivo, p.g.Desligou, p.erro = false, false, "", "", ""
+			p.desarmar()
 			registrar("Isolamento desfeito")
 		}
 	case c.Isolar && p.g.Isolada:
@@ -300,7 +351,8 @@ func (p *Protecao) tique() {
 	p.mu.Lock()
 	if p.g.Isolada {
 		if err := p.liberar(); err == nil {
-			p.g.Isolada, p.g.Local, p.g.Motivo, p.liberada = false, false, "", true
+			p.g.Isolada, p.g.Local, p.g.Motivo, p.g.Desligou, p.liberada = false, false, "", "", true
+			p.desarmar()
 			p.gravar()
 			registrar("Isolamento desfeito neste computador")
 		}
@@ -326,7 +378,7 @@ func liberarLocal() error {
 		}
 		var g guardado
 		if b, err := os.ReadFile(arquivoProtecao()); err == nil && json.Unmarshal(b, &g) == nil {
-			g.Isolada, g.Local = false, false
+			g.Isolada, g.Local, g.Desligou = false, false, ""
 			b, _ = json.Marshal(g)
 			_ = os.WriteFile(arquivoProtecao(), b, 0o600)
 		}
@@ -372,6 +424,8 @@ func (p *Protecao) vigiar(c ConfProtecao) {
 	ctx, para := context.WithCancel(context.Background())
 	p.parar = para
 	v := novoVigia(p.ransomware)
+	v.continua = p.continua
+	v.armar(p.atento)
 	p.vigia = v
 	for _, d := range pastasIscas(c.Pastas) {
 		v.porIscas(d)
@@ -401,11 +455,17 @@ const (
 	limiteExt     = 20 // arquivos renomeados com a mesma extensão estranha
 	limiteCorrom  = 30 // documentos regravados antes de conferir o conteúdo
 	limiteBilhete = 4  // mesmo bilhete em pastas diferentes
+	duraAtencao   = 30 * time.Minute
 )
+
+// O que já estava a caminho pela rede ainda termina de gravar neste tempo.
+var esperaAposIsolar = 10 * time.Second
 
 type vigia struct {
 	mu       sync.Mutex
 	avisar   func(string)
+	continua func(string)
+	atento   time.Time
 	iscas    map[string]map[string][32]byte // pasta => arquivo => resumo
 	ext      map[string]map[string]time.Time
 	escritos map[string]time.Time
@@ -420,9 +480,36 @@ func novoVigia(avisar func(string)) *vigia {
 
 func (v *vigia) pastas() int { v.mu.Lock(); defer v.mu.Unlock(); return len(v.iscas) }
 
+// armar zera as contagens: só o que acontecer depois de "quando" prova que a criptografia continua.
+func (v *vigia) armar(quando time.Time) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.atento = quando
+	if !quando.IsZero() {
+		clear(v.ext)
+		clear(v.escritos)
+		clear(v.bilhetes)
+		v.conferiu = time.Time{}
+	}
+}
+
 // Um aviso por minuto basta: depois do primeiro a máquina já está isolada.
 func (v *vigia) disparar(motivo string) {
 	v.mu.Lock()
+	if !v.atento.IsZero() {
+		passou := time.Since(v.atento)
+		if passou < 0 {
+			v.mu.Unlock()
+			return
+		}
+		v.atento = time.Time{}
+		if passou < duraAtencao && v.continua != nil {
+			v.calado = time.Now()
+			v.mu.Unlock()
+			v.continua(motivo)
+			return
+		}
+	}
 	if time.Since(v.calado) < time.Minute {
 		v.mu.Unlock()
 		return
@@ -540,6 +627,10 @@ func (v *vigia) evento(caminho string, novo bool) {
 	agora := time.Now()
 	motivo := ""
 	v.mu.Lock()
+	if agora.Before(v.atento) {
+		v.mu.Unlock()
+		return
+	}
 	junta := func(m map[string]map[string]time.Time, k, x string) int {
 		if m[k] == nil {
 			if len(m) > 2000 {

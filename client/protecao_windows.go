@@ -92,6 +92,18 @@ func isolarRede([]netip.Addr, int) error {
 	return nil
 }
 
+var segundosDesligar = 10
+
+// O tempo curto deixa o aviso chegar ao painel e aparecer na tela.
+func desligarMaquina(string) error {
+	c := exec.Command(sistema32("shutdown.exe"), "/s", "/f", "/t", strconv.Itoa(segundosDesligar), "/c", "Proteção da Informática São José: este computador vai desligar para parar um vírus que está alterando arquivos. Não ligue de novo. Chame: (41) 3283-0558.")
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	if b, err := c.CombinedOutput(); err != nil {
+		return errors.New(cortar(strings.Join(strings.Fields(string(b)), " ")+" "+err.Error(), 180))
+	}
+	return nil
+}
+
 func liberarRede() error {
 	if _, err := os.Stat(copiaFirewall()); err != nil {
 		return nil
