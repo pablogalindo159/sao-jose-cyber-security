@@ -50,12 +50,12 @@ class Dispositivo extends Model
 
     protected $guarded = ['id'];
 
-    protected $hidden = ['int_usuario', 'int_senha', 'zbx_comunidade'];
+    protected $hidden = ['direto_hash', 'int_usuario', 'int_senha', 'zbx_comunidade'];
 
     protected function casts(): array
     {
         return [
-            'verificado_em' => 'datetime', 'respondeu_em' => 'datetime', 'dados_em' => 'datetime', 'foto_em' => 'datetime', 'dados' => 'array',
+            'verificado_em' => 'datetime', 'respondeu_em' => 'datetime', 'dados_em' => 'datetime', 'dados_app_em' => 'datetime', 'direto_em' => 'datetime', 'direto_desde' => 'datetime', 'direto_cont' => 'array', 'foto_em' => 'datetime', 'dados' => 'array',
             'link_desde' => 'datetime', 'int_tls' => 'boolean', 'permite_acoes' => 'boolean', 'fazer_backup' => 'boolean', 'backup_em' => 'datetime', 'vigiados' => 'array', 'balanceamento' => 'array', 'contadores' => 'array', 'int_usuario' => 'encrypted', 'int_senha' => 'encrypted', 'zbx_comunidade' => 'encrypted',
         ];
     }

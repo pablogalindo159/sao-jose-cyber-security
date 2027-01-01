@@ -7,6 +7,7 @@ use App\Http\Controllers\AtualizacaoController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BloqueioController;
 use App\Http\Controllers\ClienteController;
+use App\Http\Controllers\DiretoController;
 use App\Http\Controllers\DispositivoController;
 use App\Http\Controllers\EquipeController;
 use App\Http\Controllers\ExternoController;
@@ -150,6 +151,9 @@ Route::middleware(['auth', '2fa'])->group(function () {
         Route::post('maquinas/{maquina}/protecao', [ProtecaoController::class, 'maquina']);
         Route::post('dispositivos/{dispositivo}/analise', [ProtecaoController::class, 'analisar'])->middleware('throttle:10,1');
         Route::post('dispositivos/{dispositivo}/corrigir', [ProtecaoController::class, 'corrigir']);
+        Route::get('dispositivos/{dispositivo}/direto', [DiretoController::class, 'index'])->whereNumber('dispositivo');
+        Route::post('dispositivos/{dispositivo}/direto', [DiretoController::class, 'gerar'])->whereNumber('dispositivo')->middleware('throttle:10,1');
+        Route::delete('dispositivos/{dispositivo}/direto', [DiretoController::class, 'desligar'])->whereNumber('dispositivo');
         Route::get('dispositivos/{dispositivo}/chave', [VpnController::class, 'chave'])->whereNumber('dispositivo');
         Route::get('arquivos', [ArquivoController::class, 'index']);
         Route::get('arquivos/{maquina}', [ArquivoController::class, 'show'])->whereUuid('maquina');

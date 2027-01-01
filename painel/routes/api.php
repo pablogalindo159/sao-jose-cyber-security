@@ -3,6 +3,7 @@
 use App\Http\Controllers\AgenteController;
 use App\Http\Controllers\ArquivoController;
 use App\Http\Controllers\BloqueioController;
+use App\Http\Controllers\DiretoController;
 use App\Http\Controllers\IntegracaoController;
 use Illuminate\Support\Facades\Route;
 
@@ -10,6 +11,13 @@ Route::post('ativar', [AgenteController::class, 'ativar'])->middleware('throttle
 
 // Lista de sites para o roteador do cliente: o endereço secreto é a autorização.
 Route::get('bloqueio/{token}.txt', [BloqueioController::class, 'paraRoteador'])->where('token', '[a-f0-9]{48}')->middleware('throttle:30,1');
+
+// Modo direto: o próprio roteador envia. A chave só serve para gravar os dados daquele equipamento.
+Route::middleware('throttle:agente')->prefix('direto')->group(function () {
+    Route::get('instalar', [DiretoController::class, 'instalar']);
+    Route::post('/', [DiretoController::class, 'receber']);
+    Route::post('copia/{parte}/{fim}', [DiretoController::class, 'copia'])->whereNumber('parte')->whereIn('fim', ['0', '1']);
+});
 
 Route::middleware(['throttle:agente', 'agente'])->group(function () {
     Route::post('status', [AgenteController::class, 'status']);

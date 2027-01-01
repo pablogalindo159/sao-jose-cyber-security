@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
 Artisan::command('sj:verificar', function (Avaliador $a) {
+    rescue(fn () => app(App\Services\LeituraDireta::class)->vigiar());
     $this->info($a->verificarOffline().' incidente(s) aberto(s) por falta de contato.');
 })->purpose('Abre incidente das máquinas que pararam de responder');
 
@@ -186,11 +187,12 @@ Artisan::command('sj:mensalidades', function () {
 
 Artisan::command('sj:copias', function () {
     $n = 0;
-    foreach (Dispositivo::where('fazer_backup', true)->whereNotNull('maquina_id')->whereIn('integracao', Dispositivo::COPIA)->get() as $d) {
+    foreach (Dispositivo::where('fazer_backup', true)->where(fn ($q) => $q->whereNotNull('maquina_id')->orWhereNotNull('direto_hash'))->whereIn('integracao', Dispositivo::COPIA)->get() as $d) {
         // Sem cópia há três dias: avisa, para ninguém confiar em backup que parou.
         $a = app(Avaliador::class);
         $d->created_at->lt(now()->subDays(3)) && (! $d->backup_em || $d->backup_em->lt(now()->subDays(3))) ? $a->abrir($d, 'semcopia', 'media', 'Configuração sem cópia há mais de 3 dias') : $a->resolver($d, 'semcopia');
-        if ($d->maquina?->online()) {
+        // Com o envio direto em dia, a cópia já vem dele.
+        if ($d->maquina?->online() && ! ($d->direto_em?->gt(now()->subMinutes(10)) && $d->backup_em?->gt(now()->subHours(30)))) {
             Comando::create(['maquina_id' => $d->maquina_id, 'dispositivo_id' => $d->id, 'tipo' => 'backup', 'parametros' => []]);
             $n++;
         }

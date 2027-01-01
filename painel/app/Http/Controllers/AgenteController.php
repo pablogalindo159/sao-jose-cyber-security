@@ -203,7 +203,7 @@ class AgenteController extends Controller
     private function alvo(Dispositivo $x, bool $seguro): array
     {
         return ['id' => $x->id, 'ip' => $x->ip, 'porta' => $x->porta ?? 0]
-            + ($x->integracao && ($seguro || $x->integracao === 'site') ? [
+            + ($x->integracao && ! ($x->direto_hash && ! $x->int_senha) && ($seguro || $x->integracao === 'site') ? [
                 'integracao' => $x->integracao, 'int_porta' => $x->int_porta ?? 0, 'tls' => $x->int_tls,
                 'usuario' => (string) $x->int_usuario, 'senha' => (string) $x->int_senha, 'cert' => (string) $x->cert_fixado, 'cert_ssh' => (string) $x->ssh_fixado, 'ssh_porta' => $x->ssh_porta ?? 0,
             ] : ['integracao' => '']);

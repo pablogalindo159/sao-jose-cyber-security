@@ -13,6 +13,7 @@ use App\Services\Avaliador;
 use App\Services\UsoLink;
 use App\Services\Zabbix;
 use App\Services\Copiador;
+use App\Services\LeituraDireta;
 use App\Services\PfSense;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -251,8 +252,14 @@ class DispositivoController extends Controller
             'nome' => 'required|string|max:120', 'tipo' => ['required', Rule::in(array_keys(Dispositivo::TIPOS))],
             'ip' => ['required', $r->input('tipo') === 'site' ? 'regex:/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i' : 'ip', 'max:190'], 'porta' => 'nullable|integer|between:1,65535',
             'unidade_id' => ['nullable', Rule::exists('unidades', 'id')->where('cliente_id', $cid)],
-            'maquina_id' => ['required', Rule::exists('maquinas', 'id')->where('cliente_id', $cid)->whereNull('desvinculada_em')],
+            'maquina_id' => [isset(LeituraDireta::INTEGRACAO[$r->input('tipo')]) ? 'nullable' : 'required', Rule::exists('maquinas', 'id')->where('cliente_id', $cid)->whereNull('desvinculada_em')],
         ]);
+        $d['maquina_id'] ??= null;
+        $direto = ! $d['maquina_id'];
+        if ($direto) {
+            // Sem computador na rede, o próprio roteador envia: a integração é sempre a da marca.
+            $r->merge(['integracao' => LeituraDireta::INTEGRACAO[$d['tipo']], 'int_senha' => null, 'permite_acoes' => false]);
+        }
         $i = $r->validate([
             'integracao' => ['nullable', Rule::in(array_keys(Dispositivo::INTEGRACOES))], 'int_porta' => 'nullable|integer|between:1,65535',
             'int_usuario' => 'nullable|string|max:200', 'int_senha' => 'nullable|string|max:300', 'interface_principal' => 'nullable|string|max:100',
@@ -319,15 +326,25 @@ class DispositivoController extends Controller
             }
         }
         $dispositivo->fill($d + ['cliente_id' => $cid]);
+        if (! $novo && $dispositivo->isDirty('tipo')) {
+            // A chave do envio direto é da marca antiga.
+            $dispositivo->fill(['direto_hash' => null, 'direto_em' => null, 'direto_cont' => null]);
+        }
+        if ($dispositivo->isDirty('maquina_id')) {
+            $dispositivo->dados_app_em = null;
+        }
         if ($dispositivo->isDirty(['ip', 'porta', 'maquina_id'])) {
             $dispositivo->fill(['falhas' => 0, 'verificado_em' => null, 'resposta_ms' => null]);
         }
         $dispositivo->save();
         // Se quem verifica cair, ninguém vigia estes dispositivos: precisa avisar.
-        Maquina::whereKey($d['maquina_id'])->update(['avisar_offline' => true]);
+        $direto || Maquina::whereKey($d['maquina_id'])->update(['avisar_offline' => true]);
         Auditoria::registrar($novo ? 'Dispositivo criado' : 'Dispositivo alterado', $dispositivo->cliente->nome.' / '.$dispositivo->nome, ['ip' => $d['ip']]);
 
-        if (! empty($nova) && $r->user()->can('administrar')) {
+        if ($direto && ! $dispositivo->direto_hash && $r->user()->can('administrar')) {
+            return redirect("/dispositivos/{$dispositivo->id}/direto")->with('ok', 'Dispositivo salvo. Falta ligar o envio direto.');
+        }
+        if (! $direto && ! empty($nova) && $r->user()->can('administrar')) {
             return redirect("/dispositivos/{$dispositivo->id}/chave")->with('ok', 'Dispositivo salvo. Falta colar a chave no pfSense.');
         }
 

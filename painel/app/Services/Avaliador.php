@@ -154,19 +154,29 @@ class Avaliador
             if (! empty($x['cert']) && ! $d->cert_fixado && empty($x['erro'])) {
                 $d->cert_fixado = strtolower($x['cert']);
             }
-            $d->erro_integracao = $x['erro'] ?? null;
+            // Com o modo direto trazendo os dados, só interessa a falha do app se ele já lia.
+            if (empty($x['erro']) || $d->dados_app_em || ! $d->direto_em?->gt(now()->subMinutes(3))) {
+                $d->erro_integracao = $x['erro'] ?? null;
+            }
             if (is_array($x['dados'] ?? null) && empty($x['erro'])) {
-                $dados = $this->limpar($x['dados']);
-                $antes = $d->dados ?? [];
-                $d->fill(['dados' => $dados, 'dados_em' => now()]);
-                $this->trafego($d, $dados['interfaces'] ?? []);
-                $this->avaliarDados($d, $dados);
-                $this->vigiados($d, $dados);
-                $this->vpn($d, $dados);
-                $this->links($d, $dados, $antes);
+                $d->dados_app_em = now();
+                $this->receberDados($d, $x['dados']);
             }
             $d->save();
         }
+    }
+
+    /** Uma leitura detalhada, venha do app ou do próprio roteador. Quem chama salva. */
+    public function receberDados(Dispositivo $d, array $dados): void
+    {
+        $dados = $this->limpar($dados);
+        $antes = $d->dados ?? [];
+        $d->fill(['dados' => $dados, 'dados_em' => now()]);
+        $this->trafego($d, $dados['interfaces'] ?? []);
+        $this->avaliarDados($d, $dados);
+        $this->vigiados($d, $dados);
+        $this->vpn($d, $dados);
+        $this->links($d, $dados, $antes);
     }
 
     /** Corta textos longos e descarta estruturas inesperadas vindas de fora. */
