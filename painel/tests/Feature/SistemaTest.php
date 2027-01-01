@@ -194,8 +194,10 @@ class SistemaTest extends TestCase
         $this->travel(10)->minutes();
         $this->artisan('sj:verificar');
         $this->artisan('sj:verificar');
-        $this->assertSame('offline', Incidente::sole()->tipo);
+        // As duas do mesmo local pararam juntas: um incidente só.
+        $this->assertSame(['local', 'critica'], [Incidente::sole()->tipo, Incidente::sole()->severidade]);
         $this->enviar($t)->assertOk();
+        $this->artisan('sj:verificar');
         $this->assertNotNull(Incidente::sole()->resolvido_em);
     }
 

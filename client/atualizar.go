@@ -25,6 +25,7 @@ type Atualizacao struct {
 	Arquivo    string `json:"arquivo"`
 	SHA256     string `json:"sha256"`
 	Assinatura string `json:"assinatura"`
+	Forcar     bool   `json:"forcar"` // tentar de novo onde já foi recusada
 }
 
 func textoAssinado(versao, plat, soma string) []byte {
@@ -70,6 +71,10 @@ func atualizar(base string, at Atualizacao) error {
 	if err != nil {
 		return err
 	}
+	marca := lerMarca(exe)
+	if marca.Recusada == at.Versao && !at.Forcar {
+		return nil
+	}
 	novo, velho := exe+".novo", exe+".velho"
 	h := &http.Client{Timeout: 5 * time.Minute, CheckRedirect: clienteHTTP.CheckRedirect}
 	r, err := h.Get(base + "/baixar/" + at.Arquivo)
@@ -96,7 +101,15 @@ func atualizar(base string, at Atualizacao) error {
 		_ = os.Remove(novo)
 		return err
 	}
+	if err := abreCerto(novo, at.Versao); err != nil {
+		_ = os.Remove(novo)
+		_ = marcaVersao{Recusada: at.Versao}.gravar(exe)
+		return fmt.Errorf("a versão %s não abriu nesta máquina: %w", at.Versao, err)
+	}
 	_ = os.Remove(velho)
+	if err := (marcaVersao{Para: at.Versao}).gravar(exe); err != nil {
+		return err
+	}
 	if err := os.Rename(exe, velho); err != nil {
 		return err
 	}

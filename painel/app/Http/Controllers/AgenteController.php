@@ -11,7 +11,9 @@ use App\Models\Maquina;
 use App\Services\Avaliador;
 use App\Services\BloqueioSites;
 use App\Services\Copiador;
+use App\Services\CopiaPainel;
 use App\Services\Resposta;
+use App\Services\Versoes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -62,7 +64,7 @@ class AgenteController extends Controller
         return response()->json(['uuid' => $maquina->uuid, 'token' => $token, 'cliente' => $maquina->cliente->nome] + $this->ajustes(), 201);
     }
 
-    public function status(Request $request, Avaliador $avaliador)
+    public function status(Request $request, Avaliador $avaliador, Versoes $versoes)
     {
         $d = $request->validate([
             'versao_app' => 'required|string|max:30',
@@ -71,6 +73,8 @@ class AgenteController extends Controller
             'memoria' => 'required|numeric|between:0,100',
             'trafego' => 'nullable|array', 'trafego.rx_bps' => 'required_with:trafego|numeric|between:0,1e12', 'trafego.tx_bps' => 'required_with:trafego|numeric|between:0,1e12',
             'ligada_ha' => 'required|integer|min:0',
+            'recusada' => ['nullable', 'regex:/^\d{1,4}\.\d{1,4}\.\d{1,4}$/'],
+            'copia' => 'nullable|array', 'copia.arquivo' => ['nullable', 'regex:'.CopiaPainel::NOME], 'copia.pasta' => 'nullable|string|max:300', 'copia.erro' => 'nullable|string|max:300',
             'discos' => 'required|array|max:32',
             'discos.*.nome' => 'required|string|max:100',
             'discos.*.total' => 'required|integer|min:1',
@@ -103,7 +107,7 @@ class AgenteController extends Controller
         $discos = array_map(fn ($x) => ['nome' => $x['nome'], 'total' => $x['total'], 'uso' => $x['uso']], $d['discos']);
         $valores = ['cpu' => (float) $d['cpu'], 'memoria' => (float) $d['memoria'], 'disco' => (float) max([0, ...array_column($discos, 'uso')])];
 
-        DB::transaction(function () use ($m, $d, $discos, $valores, $avaliador, $request) {
+        DB::transaction(function () use ($m, $d, $discos, $valores, $avaliador, $request, $versoes) {
             $avaliador->leitura($m, $valores);
             if (! empty($d['seguranca'])) {
                 $m->seguranca = $d['seguranca'] + ['lido_em' => now()->toIso8601String()];
@@ -129,6 +133,7 @@ class AgenteController extends Controller
                 $m->arquivos_estado = $d['arquivos'];
             }
             $avaliador->arquivos($m);
+            $versoes->recusa($m, $d['recusada'] ?? null, $d['versao_app'], $avaliador);
             $m->fill([
                 'visto_em' => now(), 'ip_publico' => $request->ip(), 'nome' => $d['nome'], 'versao_app' => $d['versao_app'],
                 'atual' => $valores + ['rx' => $d['trafego']['rx_bps'] ?? null, 'tx' => $d['trafego']['tx_bps'] ?? null, 'discos' => $discos, 'ligada_ha' => $d['ligada_ha']],
@@ -146,6 +151,8 @@ class AgenteController extends Controller
             $avaliador->dns($m, $dns, $d['dns'] ?? null);
         }
 
+        $copia = app(CopiaPainel::class);
+        $copia->receber($m, $d['copia'] ?? null);
         $seguro = $request->isSecure() || config('sj.credenciais_sem_https');
 
         return response()->json($this->ajustes() + [
@@ -156,7 +163,8 @@ class AgenteController extends Controller
             'arquivos' => $m->pastas_registradas ? ['pastas' => $m->pastas_registradas] : null,
             'dns' => $dns ? ['versao' => $b->configuracao($dns, $m)['versao']] : null,
             'rustdesk' => Ajuste::ler('rd_host') ? ['host' => Ajuste::ler('rd_host'), 'key' => Ajuste::ler('rd_key')] : null,
-            'atualizacao' => $this->atualizacao($m, $d['versao_app']),
+            'atualizacao' => $versoes->para($m, $d['versao_app']),
+            'copia' => $seguro ? $copia->para($m) : null,
         ]);
     }
 
@@ -186,15 +194,6 @@ class AgenteController extends Controller
         }
 
         return $l;
-    }
-
-    private function atualizacao(Maquina $m, string $versao): ?array
-    {
-        $f = base_path('instaladores/versao.json');
-        $arq = ($m->inventario['arquitetura'] ?? 'amd64') === 'arm64' ? 'arm64' : 'amd64';
-        $v = is_file($f) ? (json_decode(file_get_contents($f), true)[$m->sistema.'-'.$arq] ?? null) : null;
-
-        return $v && version_compare($v['versao'], $versao, '>') ? $v : null;
     }
 
     public function resultado(Request $request)
@@ -237,17 +236,29 @@ class AgenteController extends Controller
             'atualizacoes' => 'nullable|array', 'atualizacoes.pendentes' => 'required_with:atualizacoes|integer|min:0', 'atualizacoes.seguranca' => 'required_with:atualizacoes|integer|min:0', 'atualizacoes.reiniciar' => 'required_with:atualizacoes|boolean',
             'rede' => 'nullable|array|max:64', 'rede.*.nome' => 'required|string|max:150',
             'rede.*.mac' => 'nullable|string|max:40', 'rede.*.ips' => 'nullable|array|max:32', 'rede.*.ips.*' => 'string|max:64',
+            'discos_fisicos' => 'nullable|array|max:32', 'discos_fisicos.*.nome' => 'required|string|max:150', 'discos_fisicos.*.serie' => 'nullable|string|max:100', 'discos_fisicos.*.tipo' => 'nullable|string|max:20', 'discos_fisicos.*.tamanho' => 'nullable|integer|min:0', 'discos_fisicos.*.situacao' => 'nullable|in:ok,atencao,falha',
+            'discos_fisicos.*.desgaste' => 'nullable|integer|between:0,100', 'discos_fisicos.*.temperatura' => 'nullable|integer|between:0,130', 'discos_fisicos.*.horas' => 'nullable|integer|min:0', 'discos_fisicos.*.erros' => 'nullable|integer|min:0',
             'programas' => 'nullable|array|max:5000', 'programas.*.nome' => 'required|string|max:250',
             'programas.*.versao' => 'nullable|string|max:120',
         ]);
         $m = $request->attributes->get('maquina');
         $avaliador->inventario($m, $d);
         $avaliador->atualizacoes($m, $d['atualizacoes'] ?? null);
+        $avaliador->discos($m, $d['discos_fisicos'] ?? []);
+        $d['discos_fisicos'] ??= $m->inventario['discos_fisicos'] ?? null;
         // Consulta que falhou desta vez não apaga o último resultado.
         $d['atualizacoes'] ??= $m->inventario['atualizacoes'] ?? null;
         $m->fill(['inventario' => $d, 'inventario_em' => now(), 'sistema_versao' => $d['sistema_versao'] ?? $m->sistema_versao])->save();
 
         return response()->json($this->ajustes());
+    }
+
+    public function copia(Request $request, CopiaPainel $c, string $arquivo)
+    {
+        $m = $request->attributes->get('maquina');
+        abort_unless(($c->para($m)['arquivo'] ?? null) === $arquivo, 404);
+
+        return response()->download(CopiaPainel::pasta().'/'.$arquivo);
     }
 
     public function desativar(Request $request)

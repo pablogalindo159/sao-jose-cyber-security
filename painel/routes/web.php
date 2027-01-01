@@ -10,6 +10,7 @@ use App\Http\Controllers\DispositivoController;
 use App\Http\Controllers\EquipeController;
 use App\Http\Controllers\IncidenteController;
 use App\Http\Controllers\InstalacaoController;
+use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MaquinaController;
 use App\Http\Controllers\PainelController;
 use App\Http\Controllers\AcessoRemotoController;
@@ -86,6 +87,8 @@ Route::middleware(['auth', '2fa'])->group(function () {
         Route::post('clientes/{cliente}/unidades', [ClienteController::class, 'unidade']);
         Route::post('clientes/{cliente}/codigos', [ClienteController::class, 'codigo']);
         Route::post('codigos/{codigo}/revogar', [ClienteController::class, 'revogar']);
+        Route::post('clientes/{cliente}/manutencao', [ManutencaoController::class, 'criar'])->whereNumber('cliente');
+        Route::delete('manutencao/{manutencao}', [ManutencaoController::class, 'encerrar'])->whereNumber('manutencao');
         Route::get('incidentes/novo', [IncidenteController::class, 'novo']);
         Route::post('incidentes', [IncidenteController::class, 'criar']);
         Route::put('incidentes/{incidente}', [IncidenteController::class, 'alterar']);
@@ -153,6 +156,7 @@ Route::middleware(['auth', '2fa'])->group(function () {
         Route::post('plantoes', [EquipeController::class, 'plantao']);
         Route::delete('plantoes/{plantao}', [EquipeController::class, 'removerPlantao']);
         Route::post('contratos/{contrato}/reajustar', [ContratoController::class, 'reajustar']);
+        Route::post('instalacao/versao', [InstalacaoController::class, 'versao']);
         Route::get('configuracoes', [ConfiguracaoController::class, 'index']);
         Route::post('configuracoes', [ConfiguracaoController::class, 'salvar']);
         Route::post('configuracoes/testar', [ConfiguracaoController::class, 'testar'])->middleware('throttle:10,1');

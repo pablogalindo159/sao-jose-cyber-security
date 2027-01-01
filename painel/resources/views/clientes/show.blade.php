@@ -1,5 +1,6 @@
 @extends('base')@section('titulo',$cliente->nome)@section('corpo')
 <div class="topo"><div><h1>{{ $cliente->nome }}</h1><span class="sec">{{ $cliente->telefone }} {{ $cliente->email }}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">@can('operar')<a class="bt" href="/incidentes/novo?cliente={{ $cliente->id }}">Abrir chamado</a>@endcan<a class="bt s" href="/incidentes?ver=todos&cliente={{ $cliente->id }}">Incidentes</a><a class="bt s" href="/relatorios?cliente={{ $cliente->id }}">Relatório</a>@can('operar')<a class="bt s" href="/clientes/{{ $cliente->id }}/editar">Editar</a>@endcan</div></div>
+@include('partes.manutencao')
 @if($contrato)<section class="cx"><h2>Contrato</h2>@include('partes.uso',['c'=>$contrato,'uso'=>$contrato->uso(now())])@can('administrar')<a href="/contratos/{{ $contrato->id }}/editar">Ver contrato</a>@endcan</section>@endif
 @if(!$cliente->ativo)<div class="msg erro">Cliente inativo: os apps dele estão bloqueados.</div>@endif
 @if(session('codigo_novo'))<section class="cx" role="status"><h2>Código de ativação</h2><div class="cod">{{ session('codigo_novo') }}</div><p class="sec">Copie agora: por segurança, ele não aparece de novo.</p><button class="bt" type="button" data-copia="{{ session('codigo_novo') }}">Copiar código</button> <a class="bt s" href="/instalacao">Como instalar</a></section>@endif

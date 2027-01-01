@@ -6,8 +6,10 @@ use App\Models\Ajuste;
 use App\Models\Aviso;
 use App\Models\EnvioExterno;
 use App\Models\Incidente;
+use App\Models\Manutencao;
 use App\Models\Plantao;
 use App\Models\Protecao;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -69,6 +71,9 @@ class Notificador
         $l = Incidente::with('cliente', 'maquina.unidade', 'dispositivo.unidade')->whereNull('resolvido_em')->whereNull('assumido_em')->whereNull('escalado_em')->whereIn('severidade', ['critica', 'alta'])
             ->where('aberto_em', '<=', now()->subMinutes((int) Ajuste::ler('esc_minutos')))->limit(50)->get();
         foreach ($l as $i) {
+            if ($i->categoria !== 'seguranca' && Manutencao::de($i->only(['cliente_id', 'maquina_id', 'dispositivo_id']))) {
+                continue;
+            }
             foreach ($lista as $d) {
                 Aviso::create(['incidente_id' => $i->id, 'canal' => 'wa', 'destino' => $d, 'texto' => '⏰ Ninguém assumiu em '.Ajuste::ler('esc_minutos')." min\n".$this->texto($i, true)]);
             }
@@ -138,11 +143,9 @@ class Notificador
     public function enviarFila(): int
     {
         $n = 0;
-        $fila = Aviso::where('estado', 'pendente')->orderBy('id')->limit(200)->get()->groupBy(fn ($a) => $a->canal.'|'.$a->destino);
+        $fila = Aviso::where('estado', 'pendente')->where(fn ($q) => $q->whereNull('tentar_em')->orWhere('tentar_em', '<=', now()))->orderBy('id')->limit(200)->get()->groupBy(fn ($a) => $a->canal.'|'.$a->destino);
         foreach ($fila as $grupo) {
-            // Muitos de uma vez (queda geral) viram uma mensagem só.
-            $lotes = $grupo->count() > 3 ? [$grupo] : $grupo->map(fn ($a) => collect([$a]));
-            foreach ($lotes as $l) {
+            foreach ($this->lotes($grupo) as $l) {
                 $texto = $l->count() > 1 ? $l->count()." avisos:\n\n".$l->pluck('texto')->join("\n\n") : $l[0]->texto;
                 try {
                     $this->enviar($l[0]->canal, $l[0]->destino, mb_substr($texto, 0, 3500));
@@ -150,13 +153,59 @@ class Notificador
                     $n += $l->count();
                 } catch (Throwable $e) {
                     foreach ($l as $a) {
-                        $a->update(['tentativas' => $a->tentativas + 1, 'erro' => mb_substr($e->getMessage(), 0, 240), 'estado' => $a->tentativas + 1 >= 5 ? 'falhou' : 'pendente']);
+                        $this->falhou($a, $e->getMessage());
                     }
                 }
             }
         }
 
         return $n;
+    }
+
+    /** Muitos de uma vez (queda geral) viram poucas mensagens, sem cortar nenhum aviso. */
+    private function lotes(Collection $grupo): array
+    {
+        if ($grupo->count() <= 3) {
+            return $grupo->map(fn ($a) => collect([$a]))->all();
+        }
+        $r = [];
+        $tam = 0;
+        foreach ($grupo as $a) {
+            $t = mb_strlen($a->texto) + 2;
+            if (! $r || $tam + $t > 3400) {
+                $r[] = collect();
+                $tam = 0;
+            }
+            end($r)->push($a);
+            $tam += $t;
+        }
+
+        return $r;
+    }
+
+    /** Insiste por um dia, cada vez mais espaçado. Na terceira falha, o grave vai também pelo outro canal. */
+    private function falhou(Aviso $a, string $erro): void
+    {
+        $t = $a->tentativas + 1;
+        $a->update(['tentativas' => min($t, 250), 'erro' => mb_substr($erro, 0, 240), 'tentar_em' => now()->addMinutes([1 => 1, 2 => 1, 3 => 2, 4 => 5, 5 => 10][$t] ?? 30),
+            'estado' => $a->created_at->lt(now()->subHours(config('sj.horas_aviso'))) ? 'falhou' : 'pendente']);
+        $outro = $a->canal === 'wa' ? 'mail' : 'wa';
+        if ($t < 3 || $a->reserva || Ajuste::ler($outro.'_ativo') !== '1' || ($a->incidente && self::PESO[$a->incidente->severidade] > self::PESO['alta'])) {
+            return;
+        }
+        $a->update(['reserva' => true]);
+        foreach (Ajuste::lista($outro.'_destinos') as $d) {
+            if (! Aviso::where('canal', $outro)->where('destino', $d)->where('texto', $a->texto)->where('incidente_id', $a->incidente_id)->exists()) {
+                // Já é a reserva: se também falhar, não volta para o canal de origem.
+                Aviso::create(['incidente_id' => $a->incidente_id, 'canal' => $outro, 'destino' => $d, 'texto' => $a->texto, 'reserva' => true]);
+            }
+        }
+    }
+
+    /** Canal que não está entregando agora, para mostrar no painel. */
+    public static function parado(): ?Aviso
+    {
+        return Aviso::where('tentativas', '>=', 3)->whereIn('estado', ['pendente', 'falhou'])->where('updated_at', '>', now()->subDay())->latest('updated_at')->first();
     }
 
     public function enviar(string $canal, string $destino, string $texto): void

@@ -5,7 +5,7 @@ $n2 = fn ($v) => number_format($v, 2, ',', '.').'%';
 $fx = [['online', 'Online', '#1fe07b'], ['atencao', 'Atenção', '#ffcb2e'], ['offline', 'Offline', '#ff4d4d'], ['sem dados', 'Sem dados', '#6b7f95']];
 @endphp
 @section('corpo')
-<h1 class="oculto">Dashboard</h1><a class="modo-tv" href="{{ request()->boolean('tv') ? '/' : '/?tv=1' }}">{{ request()->boolean('tv') ? 'Sair do modo TV' : 'Modo TV' }}</a>
+<h1 class="oculto">Dashboard</h1>@if($parado)<div class="msg erro" role="alert">{{ $parado->canal==='wa' ? 'O WhatsApp' : 'O e-mail' }} não está entregando os avisos: {{ mb_substr($parado->erro,0,120) }}. O sistema continua tentando.@can('administrar') <a href="/configuracoes">Ver</a>@endcan</div>@endif @foreach($manutencoes as $x)<div class="msg av">Em manutenção até {{ $x->ate->format('d/m H:i') }}: <a href="/clientes/{{ $x->cliente_id }}">{{ $x->alvo() }}</a></div>@endforeach<a class="modo-tv" href="{{ request()->boolean('tv') ? '/' : '/?tv=1' }}">{{ request()->boolean('tv') ? 'Sair do modo TV' : 'Modo TV' }}</a>
 <div class="cartoes">
 @foreach([
 ['/clientes','users','Clientes',$clientes,$clientesMes?"+$clientesMes":null,$clientesMes?'novos neste mês':'nenhum novo neste mês','online'],

@@ -4,7 +4,7 @@ return [
     'nome' => 'São José Cyber Security',
     'empresa' => 'Informática São José',
     'telefone' => '(41) 3283-0558',
-    'versao' => '1.12.0',
+    'versao' => '1.13.0',
 
     // Só quando o painel fica atrás de outro servidor web na mesma máquina.
     'proxies' => array_values(array_filter(explode(',', (string) env('SJ_PROXIES', '')))),
@@ -39,6 +39,13 @@ return [
     // Ligados pelo ./modulos.sh grafana.
     'graficos' => (bool) env('SJ_GRAFICOS', false),
     'graficos_longo' => (bool) env('SJ_GRAFICOS_LONGO', false),
+
+    // Trocados só nos testes.
+    'versoes' => null,
+    'copias' => null,
+
+    // Aviso que não sai é tentado por este tempo; depois de 3 falhas, o outro canal assume.
+    'horas_aviso' => 24,
 
     'perda_alta' => 25,
     'temperatura' => ['abre' => 85, 'fecha' => 75],

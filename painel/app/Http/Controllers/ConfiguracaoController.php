@@ -16,7 +16,8 @@ class ConfiguracaoController extends Controller
 {
     public function index()
     {
-        return view('configuracoes', ['v' => fn ($k) => in_array($k, Ajuste::SECRETOS, true) ? '' : Ajuste::ler($k), 'tem' => fn ($k) => Ajuste::ler($k) !== '', 'avisos' => Aviso::latest('id')->limit(10)->get()]);
+        return view('configuracoes', ['v' => fn ($k) => in_array($k, Ajuste::SECRETOS, true) ? '' : Ajuste::ler($k), 'tem' => fn ($k) => Ajuste::ler($k) !== '', 'avisos' => Aviso::latest('id')->limit(10)->get(),
+            'copia' => app(\App\Services\CopiaPainel::class)->ultima(), 'maquinas' => \App\Models\Maquina::emUso()->with('cliente')->orderBy('cliente_id')->orderBy('nome')->get()]);
     }
 
     public function salvar(Request $r)
@@ -29,6 +30,7 @@ class ConfiguracaoController extends Controller
             'email' => ['mail_host' => ['nullable', 'string', 'max:200', 'regex:/^[a-zA-Z0-9.-]+$/'], 'mail_porta' => 'required|integer|between:1,65535', 'mail_usuario' => 'nullable|string|max:200', 'mail_senha' => 'nullable|string|max:300', 'mail_de' => 'nullable|email', 'mail_destinos' => 'nullable|string|max:1000', 'mail_severidade' => $sev],
             'sla' => ['sla_critica' => $h, 'sla_alta' => $h, 'sla_media' => $h, 'sla_baixa' => $h],
             'plantao' => ['esc_minutos' => 'required|integer|between:5,1440', 'esc_destinos' => ['nullable', 'string', 'max:1000', 'regex:/^[0-9\s,;@.a-z-]*$/'], 'pulso_url' => $url],
+            'copia' => ['copia_maquina' => ['nullable', Rule::exists('maquinas', 'id')->whereNull('desvinculada_em')]],
             'protecao' => ['prot_nunca' => ['nullable', 'string', 'max:3000', 'regex:#^[0-9a-fA-F:./,;\s]*$#']],
             'integracao' => ['int_url' => $url],
             'rustdesk' => ['rd_host' => ['nullable', 'regex:/^[a-zA-Z0-9.:-]+$/', 'max:200'], 'rd_key' => ['nullable', 'regex:#^[A-Za-z0-9+/=]+$#', 'max:100']],
@@ -54,6 +56,9 @@ class ConfiguracaoController extends Controller
             $seg = bin2hex(random_bytes(24));
             $d += ['int_token' => hash('sha256', $token), 'int_segredo' => $seg];
             session()->flash('chaves', [$token, $seg]);
+        }
+        if ($g === 'copia' && (string) ($d['copia_maquina'] ?? '') !== Ajuste::ler('copia_maquina')) {
+            $d += ['copia_desde' => now()->toIso8601String(), 'copia_em' => '', 'copia_arquivo' => '', 'copia_pasta' => '', 'copia_erro' => ''];
         }
         if ($g === 'backup') {
             // Colada com "Bearer" ou espaço, a chave não funciona.

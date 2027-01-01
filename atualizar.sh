@@ -27,6 +27,7 @@ for p in grafana zabbix acesso; do
   esac
 done
 echo "Conferindo..."
-n=0; until docker compose exec -T web curl -fsS -m 5 -o /dev/null http://127.0.0.1:8000/up >/dev/null 2>&1; do n=$((n+1)); [ $n -lt 60 ] || { docker compose logs --tail 60 web; para "o painel não voltou. Me mande as linhas acima. A cópia de segurança está em backups/."; }; sleep 3; done
+n=0; until docker compose exec -T web curl -fsS -m 5 -o /dev/null http://127.0.0.1:8000/up >/dev/null 2>&1; do n=$((n+1)); [ $n -lt 60 ] || { docker compose logs --tail 60 web; para "o painel não voltou. Me mande as linhas acima. A cópia de segurança está em backups/protegidos."; }; sleep 3; done
 case "$M" in *modulos/nginx/*) echo "Aviso: o modelo do site no nginx mudou. Me avise para eu passar o comando." ;; esac
+[ -f /etc/cron.d/sjcyber-backup ] || echo "Falta ligar o backup diário: ./backup.sh --ligar"
 echo "Pronto: atualizado."

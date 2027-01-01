@@ -24,7 +24,7 @@ services:
     command: sh -c "php artisan migrate --force && php artisan config:cache && php artisan route:cache && exec frankenphp run --config /etc/caddy/Caddyfile"
     # Atrás do nginx, o instalador troca estas portas por portas internas no .env.
     ports: ["${SJ_PORTA_HTTP:-80}:80", "${SJ_PORTA_HTTPS:-443}:443"]
-    volumes: [caddy_dados:/data, caddy_config:/config, arquivos:/app/storage/app, ./modulos/web:/etc/sj:ro]
+    volumes: [caddy_dados:/data, caddy_config:/config, arquivos:/app/storage/app, ./modulos/web:/etc/sj:ro, ./backups/protegidos:/app/copias:ro]
     depends_on:
       banco: {condition: service_healthy}
   tarefas:
@@ -32,7 +32,7 @@ services:
     restart: unless-stopped
     env_file: .env
     command: php artisan schedule:work
-    volumes: [arquivos:/app/storage/app]
+    volumes: [arquivos:/app/storage/app, ./backups/protegidos:/app/copias:ro]
     healthcheck: {disable: true}
     depends_on: [web]
   # Acesso remoto. Liga com: docker compose --profile acesso up -d

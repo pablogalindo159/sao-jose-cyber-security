@@ -1,4 +1,4 @@
-# São José Cyber Security 1.7
+# São José Cyber Security
 
 - `painel/`: painel e API (Laravel 13, PostgreSQL)
 - `painel/instaladores/`: app já compilado e assinado, baixado pela tela **Instalação**
@@ -191,7 +191,12 @@ Use o `InfoSaoJoseRemoto.exe` (RustDesk gerado com esse nome exato) ou o `rustde
 
 ## Manter
 
-- Backup diário: `0 2 * * * /caminho/backup.sh`. Copie a pasta `backups` para outro lugar. O arquivo `env-*` tem a `APP_KEY`: sem ela, as senhas dos equipamentos e o 2FA se perdem.
+- **Backup diário:** rode uma vez `./backup.sh --ligar`. Ele cifra tudo em um arquivo, agenda para as 2h e mostra a senha: guarde fora da VPS. Em **Configurações > Backup deste painel**, escolha um PC da sua loja para receber as últimas 14 cópias. Há alerta se o backup ou a cópia parar. O arquivo leva a `APP_KEY` e a chave do acesso remoto.
+- **Restaurar:** `./restaurar.sh arquivo.tar.gpg`. Em VPS nova, instale o painel antes e crie o `.senha-backup` com a senha guardada.
+- **Versões do app:** saem primeiro para os computadores de teste (marque em Ajustes da máquina) e, depois de 24 horas funcionando, para todos. Se uma versão não abre ou não fala com o painel, o app volta à anterior e a liberação para. Tudo em **Instalação**.
+- **Manutenção:** em cliente, máquina ou dispositivo, "Silenciar alertas". Segurança nunca é silenciada.
+- **Queda do local:** quando todas as máquinas de uma unidade somem juntas, abre um incidente só. Cadastre as unidades e coloque cada máquina na sua.
+- **Saúde dos discos:** no Linux, instale `smartmontools`.
 - Painel fora do ar: rode `vigia-painel.sh` em **outra** máquina (instruções no arquivo) ou use um vigia externo.
 - Cópias das configurações ficam cifradas com a `APP_KEY` e só administradores abrem.
 - 2FA perdido: `docker compose exec web php artisan sj:redefinir-2fa email@...`

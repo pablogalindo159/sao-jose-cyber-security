@@ -32,6 +32,7 @@ class PainelController extends Controller
         $porSev = $abertos->countBy('severidade');
 
         return view('painel', [
+            'parado' => \App\Services\Notificador::parado(), 'manutencoes' => \App\Models\Manutencao::valendo()->with('cliente', 'unidade', 'maquina', 'dispositivo')->orderBy('ate')->limit(10)->get(),
             'clientes' => Cliente::where('ativo', true)->count(),
             'clientesMes' => Cliente::where('ativo', true)->where('created_at', '>=', $mes)->count(),
             'unidades' => Unidade::whereHas('cliente', fn ($c) => $c->where('ativo', true))->count(),

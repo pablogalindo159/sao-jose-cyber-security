@@ -67,7 +67,7 @@ class MaquinaController extends Controller
         foreach (array_diff($maquina->servicos_vigiados ?? [], $d['servicos_vigiados']) as $fora) {
             app(Avaliador::class)->resolver($maquina, 's:'.substr(sha1($fora), 0, 10));
         }
-        $maquina->update($d + ['avisar_offline' => $r->boolean('avisar_offline')]);
+        $maquina->update($d + ['avisar_offline' => $r->boolean('avisar_offline'), 'piloto' => $r->boolean('piloto')]);
         Auditoria::registrar('Máquina alterada', $maquina->cliente->nome.' / '.$maquina->titulo(), ['campos' => array_keys($maquina->getChanges())]);
 
         return back()->with('ok', 'Máquina salva.');

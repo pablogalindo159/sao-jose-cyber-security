@@ -112,5 +112,6 @@ Teste nas suas lojas antes de instalar em cliente. Anote o que não bater e o te
 - [ ] Rack: cadastrou, imprimiu a etiqueta e o QR abriu no celular
 
 ## 8. Recuperação
-- [ ] Rodou `backup.sh` e guardou a cópia fora da VPS
+- [ ] Rodou `./backup.sh --ligar`, guardou a senha e escolheu em Configurações o PC que recebe a cópia
+- [ ] Marcou um PC da loja como computador de teste, para receber antes as versões do app
 - [ ] Parou o painel por 3 minutos e o vigia avisou

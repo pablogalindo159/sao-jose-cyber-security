@@ -18,6 +18,7 @@ Route::middleware(['throttle:agente', 'agente'])->group(function () {
     Route::post('dns/config', [BloqueioController::class, 'configuracao']);
     Route::get('dns/listas/{hash}', [BloqueioController::class, 'lista'])->where('hash', '[a-f0-9]{64}');
     Route::post('dns/registros', [BloqueioController::class, 'registros']);
+    Route::get('copia/{arquivo}', [AgenteController::class, 'copia']);
     Route::post('arquivos', [ArquivoController::class, 'receber']);
     Route::post('desativar', [AgenteController::class, 'desativar']);
 });

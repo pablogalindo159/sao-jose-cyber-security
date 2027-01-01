@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	versao   = "1.11.0"
+	versao   = "1.12.0"
 	modo     = ""
 	servidor = "" // endereço padrão, definido na compilação
 )

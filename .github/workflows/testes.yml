@@ -58,6 +58,16 @@ jobs:
           for i in $(seq 40); do docker compose exec -T web curl -fsS http://grafana:3000/api/health && break; sleep 3; done
           curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' -H 'Host: teste.local' http://127.0.0.1:8090/motor-graficos/ | grep '^302 .*/entrar'
       - name: Cópia de segurança
-        run: ./backup.sh && ls -l backups
+        run: |
+          sudo ./backup.sh --ligar | grep -q 'GUARDE ESTA SENHA'
+          sudo ls -l backups/protegidos /etc/cron.d/sjcyber-backup
+          docker compose exec -T web php artisan sj:copia-painel
+          docker compose exec -T web php artisan tinker --execute='echo "ABERTOS ",App\Models\Incidente::whereNull("resolvido_em")->where("tipo","painel_bkp")->count();' | grep 'ABERTOS 0'
+      - name: Restaurar
+        run: |
+          docker compose exec -T web php artisan tinker --execute='App\Models\Cliente::query()->delete();'
+          sudo sh -c './restaurar.sh backups/protegidos/sjcyber-*.tar.gpg --sim'
+          for i in $(seq 60); do docker compose exec -T web curl -fsS -m 5 -o /dev/null http://127.0.0.1:8000/up >/dev/null 2>&1 && break; sleep 3; done
+          docker compose exec -T web php artisan tinker --execute='echo "CLIENTES ",App\Models\Cliente::where("nome","Teste")->count();' | grep 'CLIENTES 1'
       - if: always()
         run: docker compose --profile '*' ps; docker compose --profile '*' logs --tail 80

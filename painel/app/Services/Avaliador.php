@@ -8,6 +8,7 @@ use App\Models\Dispositivo;
 use App\Models\DnsServidor;
 use App\Models\Evento;
 use App\Models\Incidente;
+use App\Models\Manutencao;
 use App\Models\Maquina;
 use App\Models\Vizinho;
 use Illuminate\Support\Facades\Cache;
@@ -80,6 +81,7 @@ class Avaliador
     {
         $meus = $m->dispositivos()->get()->keyBy('id');
         $inicio = $this->faixa();
+        $vistos = [];
         foreach (array_column($testes, null, 'id') as $id => $t) {
             if (! $d = $meus->get($id)) {
                 continue;
@@ -101,12 +103,41 @@ class Avaliador
             } elseif ($ok && $perda === 0) {
                 $this->resolver($d, 'perda');
             }
-            if ($ok) {
-                $this->resolver($d, 'offline');
-            } elseif ($d->falhas >= Dispositivo::FALHAS) {
-                [$nome, , $sev] = Dispositivo::TIPOS[$d->tipo];
-                $this->abrir($d, 'offline', $sev, "$nome sem resposta");
+            $vistos[] = $d;
+        }
+        foreach (collect($vistos)->groupBy(fn ($d) => (int) $d->unidade_id) as $u => $l) {
+            $this->quedas($m, $u, $l);
+        }
+    }
+
+    /** Três ou mais equipamentos do mesmo local parados juntos viram um incidente só. */
+    private function quedas(Maquina $m, int $u, $l): void
+    {
+        $chave = "eq:{$m->id}:$u";
+        $fora = $l->filter(fn ($d) => $d->falhas > 0);
+        $fora->count() < $l->count() && $l->diff($fora)->each(fn ($d) => $this->resolver($d, 'offline'));
+        $mortos = $fora->filter(fn ($d) => $d->falhas >= Dispositivo::FALHAS);
+        if ($l->count() >= 3 && $fora->count() === $l->count()) {
+            // Com as máquinas do local também sem contato, o aviso de queda do local já cobre isto.
+            $pcs = Maquina::emUso()->where('cliente_id', $m->cliente_id)->where('unidade_id', $u ?: null)->whereNotNull('visto_em');
+            if ($mortos->isEmpty() || ($u && (clone $pcs)->exists() && ! $pcs->where('visto_em', '>', now()->subMinutes(2))->exists())) {
+                return;
             }
+            $onde = $l->first()->unidade?->nome ?? $m->cliente->nome;
+            $this->abrirChave($chave, ['cliente_id' => $m->cliente_id], 'local_eq', $l->contains(fn ($d) => in_array($d->tipo, Dispositivo::DERRUBA, true)) ? 'critica' : 'alta', "Nenhum equipamento responde em $onde ({$l->count()})", 'monitoramento', $u ?: null);
+
+            return;
+        }
+        if (Incidente::where('chave_aberta', $chave)->exists()) {
+            $this->resolverChave($chave);
+            Cache::put("voltou:$chave", 1, now()->addMinutes(3));
+        }
+        if (Cache::has("voltou:$chave")) {
+            return;
+        }
+        foreach ($mortos as $d) {
+            [$nome, , $sev] = Dispositivo::TIPOS[$d->tipo];
+            $this->abrir($d, 'offline', $sev, "$nome sem resposta");
         }
     }
 
@@ -301,6 +332,34 @@ class Avaliador
         }
     }
 
+    /** Disco físico dando sinal de que vai parar. */
+    public function discos(Maquina $m, array $l): void
+    {
+        $vistos = [];
+        foreach ($l as $d) {
+            $k = 'hd:'.substr(sha1(($d['serie'] ?? '').'|'.$d['nome']), 0, 10);
+            $vistos[] = $this->chave($m, $k);
+            $antes = collect($m->inventario['discos_fisicos'] ?? [])->first(fn ($x) => $x['nome'] === $d['nome'] && ($x['serie'] ?? '') === ($d['serie'] ?? ''));
+            $uso = $d['desgaste'] ?? null;
+            [$sev, $t] = match (true) {
+                ($d['situacao'] ?? '') === 'falha' => ['critica', 'vai falhar: copie os dados e troque'],
+                ($d['situacao'] ?? '') === 'atencao' => ['alta', 'com sinal de defeito'],
+                ($d['erros'] ?? 0) > 0 && $antes !== null && $d['erros'] > ($antes['erros'] ?? 0) => ['alta', "com erros de leitura aumentando ({$d['erros']})"],
+                $uso !== null && $uso >= 90 => ['media', "com $uso% da vida útil usada"],
+                default => [null, null],
+            };
+            if ($sev) {
+                $this->abrir($m, $k, $sev, 'Disco '.mb_substr($d['nome'], 0, 80).' '.$t);
+            } elseif (($d['situacao'] ?? '') === 'ok' && ! ($d['erros'] ?? 0)) {
+                $this->resolver($m, $k);
+            }
+        }
+        // Disco trocado: o alerta do antigo sai junto.
+        if ($l) {
+            Incidente::where('maquina_id', $m->id)->whereNull('resolvido_em')->where('tipo', 'like', 'hd:%')->whereNotIn('chave_aberta', $vistos)->pluck('chave_aberta')->each(fn ($k) => $this->resolverChave($k));
+        }
+    }
+
     public function atualizacoes(Maquina $m, ?array $a): void
     {
         if (! $a) {
@@ -438,7 +497,7 @@ class Avaliador
             $m->forceFill(['dns_estado' => $e + ['falhas' => $n], 'dns_estado_em' => now()])->save();
             if ($e['ok']) {
                 $this->resolver($m, 'dns');
-            } elseif ($n === 5) {
+            } elseif ($n >= 5) {
                 $this->abrir($m, 'dns', 'media', 'Bloqueio de sites com problema: '.($e['erro'] ?? 'erro não informado'), 'rede');
             }
 
@@ -453,14 +512,43 @@ class Avaliador
         }
     }
 
+    /** Uma máquina parada é um incidente. Todas da unidade juntas é queda de internet ou energia: um só para o local. */
     public function verificarOffline(): int
     {
         $n = 0;
-        Maquina::emUso()->where('avisar_offline', true)
-            ->where('visto_em', '<=', now()->subMinutes(config('sj.minutos_offline')))
-            ->each(function (Maquina $m) use (&$n) {
+        $lim = now()->subMinutes(config('sj.minutos_offline'));
+        $locais = [];
+        $todas = Maquina::emUso()->whereNotNull('visto_em')->with('cliente', 'unidade')->get(['id', 'cliente_id', 'unidade_id', 'nome', 'apelido', 'tipo', 'visto_em', 'avisar_offline']);
+        foreach ($todas->groupBy(fn ($m) => $m->cliente_id.':'.(int) $m->unidade_id) as $k => $l) {
+            $fora = $l->filter(fn ($m) => $m->avisar_offline && $m->visto_em->lte($lim));
+            if ($fora->isEmpty()) {
+                continue;
+            }
+            $ult = $l->max('visto_em');
+            if ($ult->lte($lim)) {
+                // Nenhuma responde. As que sumiram no mesmo momento caíram pela mesma causa.
+                $juntas = $l->filter(fn ($m) => $m->visto_em->gte($ult->copy()->subMinutes(3)));
+                if ($juntas->count() >= 2 && $juntas->contains('avisar_offline', true)) {
+                    $m = $juntas->first();
+                    $locais[] = $chave = "local:$k";
+                    $n += (int) $this->abrirChave($chave, ['cliente_id' => $m->cliente_id], 'local', $juntas->contains('tipo', 'servidor') ? 'critica' : 'media',
+                        ($m->unidade?->nome ?? $m->cliente->nome).' sem internet ou sem energia desde '.$ult->format('d/m H:i')." ({$juntas->count()} computadores)", 'monitoramento', $m->unidade_id);
+                    $fora = $fora->diff($juntas);
+                }
+            } elseif (Incidente::where('chave_aberta', "local:$k")->exists() || Cache::has("voltou:$k")) {
+                // Acabou de voltar: as outras ainda estão reconectando.
+                Cache::add("voltou:$k", 1, now()->addMinutes(5));
+
+                continue;
+            } elseif ($ult->lte(now()->subMinutes(2))) {
+                // As outras também parecem ter parado. Espera para saber se é o local inteiro.
+                continue;
+            }
+            foreach ($fora as $m) {
                 $n += (int) $this->abrir($m, 'offline', $m->tipo === 'servidor' || DnsServidor::where('maquina_id', $m->id)->where('ativo', true)->exists() ? 'critica' : 'media', 'Sem contato desde '.$m->visto_em->format('d/m H:i'));
-            });
+            }
+        }
+        Incidente::where('tipo', 'local')->whereNull('resolvido_em')->whereNotIn('chave_aberta', $locais)->pluck('chave_aberta')->each(fn ($k) => $this->resolverChave($k));
 
         return $n;
     }
@@ -476,8 +564,12 @@ class Avaliador
         return $this->abrirChave($this->chave($m, $tipo), $campo, $tipo, $sev, $titulo, $categoria);
     }
 
-    public function abrirChave(string $chave, array $campo, string $tipo, string $sev, string $titulo, string $categoria): bool
+    public function abrirChave(string $chave, array $campo, string $tipo, string $sev, string $titulo, string $categoria, ?int $unidade = null): bool
     {
+        // Em manutenção não abre. Se o problema continuar no fim dela, a próxima leitura abre.
+        if ($categoria !== 'seguranca' && Manutencao::de($campo + ($unidade ? ['unidade_id' => $unidade] : []))) {
+            return false;
+        }
         $novo = Incidente::insertOrIgnore($campo + [
             'tipo' => mb_substr($tipo, 0, 30), 'severidade' => $sev, 'titulo' => mb_substr($titulo, 0, 200), 'categoria' => $categoria,
             'chave_aberta' => $chave, 'aberto_em' => now(), 'prazo_em' => now()->addHours((int) Ajuste::ler('sla_'.$sev)), 'created_at' => now(), 'updated_at' => now(),

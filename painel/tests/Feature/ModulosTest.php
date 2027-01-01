@@ -228,7 +228,7 @@ class ModulosTest extends TestCase
         $this->assertCount($n + 1, Http::recorded());
     }
 
-    public function test_aviso_que_falha_tenta_cinco_vezes(): void
+    public function test_aviso_que_falha_insiste_por_um_dia(): void
     {
         Ajuste::gravar(['wa_url' => 'https://evo.exemplo.com', 'wa_instancia' => 'x']);
         Http::fake(['*' => Http::response('erro', 500)]);
@@ -236,8 +236,11 @@ class ModulosTest extends TestCase
         foreach (range(1, 6) as $_) {
             $this->artisan('sj:avisar');
         }
-        $this->assertSame('falhou', Aviso::sole()->estado);
-        $this->assertSame(5, Aviso::sole()->tentativas);
+        // Não desiste em poucos minutos: espaça as tentativas e só para depois de um dia.
+        $this->assertSame(['pendente', 1], [Aviso::sole()->estado, Aviso::sole()->tentativas]);
+        $this->travel(25)->hours();
+        $this->artisan('sj:avisar');
+        $this->assertSame(['falhou', 2], [Aviso::sole()->estado, Aviso::sole()->tentativas]);
     }
 
     public function test_chamado_com_tempo_anexo_e_prazo(): void

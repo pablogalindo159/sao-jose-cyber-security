@@ -1,5 +1,7 @@
 .env
 backups/
+.senha-backup*
+.env.novo
 client/saida/
 client/chaves/
 client/extras/

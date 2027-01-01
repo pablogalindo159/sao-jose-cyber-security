@@ -35,6 +35,7 @@ type Ajustes struct {
 	DNS                 *RefDNS       `json:"dns"`
 	Protecao            *ConfProtecao `json:"protecao"`
 	Arquivos            *ConfArquivos `json:"arquivos"`
+	Copia               *RefCopia     `json:"copia"`
 }
 
 // Só aceita HTTPS; HTTP fica restrito a testes na própria máquina ou rede local.
@@ -58,6 +59,14 @@ func validarServidor(s string) (string, error) {
 	}
 	return "", errors.New("o painel precisa usar https://")
 }
+
+// O painel respondeu, mas recusou.
+type erroPainel struct {
+	texto  string
+	codigo int
+}
+
+func (e *erroPainel) Error() string { return fmt.Sprintf("%s (%d)", e.texto, e.codigo) }
 
 func enviar(base, token, rota string, corpo, resposta any) error {
 	b, err := json.Marshal(corpo)
@@ -91,7 +100,7 @@ func enviar(base, token, rota string, corpo, resposta any) error {
 		if e.Message == "" {
 			e.Message = "resposta inesperada do painel"
 		}
-		return fmt.Errorf("%s (%d)", e.Message, r.StatusCode)
+		return &erroPainel{e.Message, r.StatusCode}
 	}
 	if resposta != nil {
 		if err := json.Unmarshal(dados, resposta); err != nil {

@@ -43,6 +43,8 @@ type Status struct {
 	Protecao    *EstadoProtecao `json:"protecao,omitempty"`
 	Arquivos    *EstadoArquivos `json:"arquivos,omitempty"`
 	Trafego     *Trafego        `json:"trafego,omitempty"`
+	Copia       *EstadoCopia    `json:"copia,omitempty"`
+	Recusada    string          `json:"recusada,omitempty"` // versão do app que não funcionou aqui
 }
 
 type Rede struct {
@@ -68,6 +70,7 @@ type Inventario struct {
 	Atualizacoes  *Atualizacoes `json:"atualizacoes,omitempty"`
 	Rede          []Rede        `json:"rede"`
 	Programas     []Programa    `json:"programas"`
+	Fisicos       []DiscoFisico `json:"discos_fisicos,omitempty"`
 }
 
 // Atualizações do sistema ainda não instaladas.
@@ -130,8 +133,12 @@ func rodar(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if e, err := os.Executable(); err == nil {
-		_ = os.Remove(e + ".velho")
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if err := conferirVersao(exe); err != nil {
+		return err
 	}
 	registrar("Iniciado, versão %s, painel %s", versao, c.Servidor)
 	sdns := novoDNS(c.Servidor)
@@ -163,6 +170,9 @@ func rodar(ctx context.Context) error {
 		return nil
 	}
 	falhas := 0
+	aprovada := false
+	inicio := time.Now()
+	var copia guardaCopia
 	var alvos []Alvo
 	var servicos []string
 	for {
@@ -204,6 +214,8 @@ func rodar(ctx context.Context) error {
 		}
 		s.Protecao = prot.situacao(fraquezas)
 		s.Arquivos = arqs.situacao()
+		s.Copia = copia.situacao()
+		s.Recusada = lerMarca(exe).Recusada
 		aj = Ajustes{IntervaloStatus: aj.IntervaloStatus, IntervaloInventario: aj.IntervaloInventario}
 		err := enviar(c.Servidor, c.Token, "status", s, &aj)
 		pausa := time.Duration(min(3600, max(30, aj.IntervaloStatus))) * time.Second
@@ -221,6 +233,13 @@ func rodar(ctx context.Context) error {
 				registrar("Falha no envio: %v", err)
 			}
 			falhas++
+			// O painel está no ar e recusa os dados desta versão: ela não serve.
+			var ep *erroPainel
+			if !aprovada && errors.As(err, &ep) && ep.codigo == 422 && time.Since(inicio) > 15*time.Minute && lerMarca(exe).Para == versao {
+				if err := voltarVersao(exe, "não conseguiu falar com o painel"); err != nil {
+					return err
+				}
+			}
 		default:
 			// Sem conexão, segue com as últimas listas recebidas.
 			alvos, servicos, pendentes = aj.Alvos, aj.Servicos, nil
@@ -231,6 +250,11 @@ func rodar(ctx context.Context) error {
 				registrar("Conexão restabelecida")
 			}
 			falhas = 0
+			if !aprovada {
+				aprovarVersao(exe)
+				aprovada = true
+			}
+			copia.ajustar(c, aj.Copia)
 			gravarEstado(c.Cliente, acesso)
 			sdns.repassar.Store(false)
 			sdns.ajustar(c, aj.DNS)
@@ -297,6 +321,7 @@ func coletarInventario() Inventario {
 	}
 	i.Rede = redes()
 	i.Atualizacoes = atualizacoesPendentes()
+	i.Fisicos = discosFisicos()
 	return i
 }
 
