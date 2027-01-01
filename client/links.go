@@ -287,7 +287,7 @@ func scriptLinks(vez, principal string, r linkROS, p pedidoLinks) string {
 		`:local alto 0; :local baixo 0; :local fora 0`,
 		`:while (true) do={`,
 		`:local rt [/ip route find comment="` + marcaLink + ` reserva"]; :local tt [/ip route find comment="` + marcaLink + ` teste"]`,
-		`:if (([:len $rt]=0) || ([:len [/system scheduler find comment="`+vez+`"]]=0)) do={:error "fim"}`,
+		`:if (([:len $rt]=0) || ([:len [/system scheduler find comment="` + vez + `"]]=0)) do={:error "fim"}`,
 	}
 	ler := func(n string) string {
 		return `:local rx` + n + ` [/interface get [find name="` + principal + `"] rx-byte]; :local tx` + n + ` [/interface get [find name="` + principal + `"] tx-byte]`
@@ -854,3 +854,70 @@ func linksOPNsense(a Alvo, alvo string) error {
 }
 
 var esperaOPN = 5 * time.Second
+
+// ---------- pfSense ----------
+
+var reGateway = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
+
+func linksPFSense(a Alvo, alvo string) error {
+	if !reGateway.MatchString(alvo) {
+		return errors.New("nome de link inválido")
+	}
+	trocar := func(n string) error {
+		b, _, err := pedirPFSense(a, "link "+n, 64<<10)
+		if err != nil {
+			return err
+		}
+		var r struct {
+			OK   bool   `json:"ok"`
+			Erro string `json:"erro"`
+		}
+		_, j, ok := strings.Cut(string(b), "SJ1")
+		if !ok || json.Unmarshal([]byte(j), &r) != nil {
+			return errors.New("o pfSense respondeu algo inesperado; cole de novo a linha da chave mostrada no painel")
+		}
+		if !r.OK {
+			return errors.New(r.Erro)
+		}
+		return nil
+	}
+	d, _, _, err := coletarPFSense(a)
+	if err != nil {
+		return err
+	}
+	antes := ""
+	for _, l := range d.Links {
+		if l.Principal {
+			antes = l.ID
+		}
+	}
+	if antes == "" {
+		return errors.New("a linha da chave neste pfSense é antiga; cole de novo a que o painel mostra")
+	}
+	if antes == alvo {
+		return nil
+	}
+	if err := trocar(alvo); err != nil {
+		return err
+	}
+	time.Sleep(esperaOPN)
+	falha := testarSaida()
+	if falha == nil {
+		if d, _, _, e := coletarPFSense(a); e == nil {
+			for _, l := range d.Links {
+				if l.ID == alvo && !l.Uso {
+					falha = errors.New("o pfSense continuou no link anterior")
+				}
+			}
+		}
+	} else {
+		falha = fmt.Errorf("sem internet pelo outro link: %w", falha)
+	}
+	if falha == nil {
+		return nil
+	}
+	if e := trocar(antes); e != nil {
+		return fmt.Errorf("%w. E não consegui voltar: %v", falha, e)
+	}
+	return fmt.Errorf("%w. Voltei ao anterior", falha)
+}

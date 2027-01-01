@@ -1,11 +1,13 @@
 <?php
-// São José Cyber Security: leitura do pfSense. Só lê: não grava, não reinicia e ignora qualquer outro pedido.
+// São José Cyber Security: leitura do pfSense. Não abre terminal e ignora qualquer pedido fora dos três abaixo.
+$trocar = false; // o painel só liga isto quando o equipamento tem ações permitidas
 $q = (string) getenv('SSH_ORIGINAL_COMMAND');
 if ($q === 'copia') {
     readfile('/cf/conf/config.xml');
     exit;
 }
-if ($q !== 'dados') {
+$link = $trocar && preg_match('/^link ([A-Za-z0-9_\-]{1,32})$/', $q, $m) ? $m[1] : null;
+if ($q !== 'dados' && $link === null) {
     fwrite(STDERR, "comando nao permitido\n");
     exit(1);
 }
@@ -13,7 +15,7 @@ error_reporting(0);
 ini_set('display_errors', '0');
 set_time_limit(40);
 ob_start();
-foreach (['config.inc', 'util.inc', 'pfsense-utils.inc', 'interfaces.inc', 'gwlb.inc', 'openvpn.inc', 'service-utils.inc', 'system.inc'] as $f) {
+foreach (['config.inc', 'util.inc', 'pfsense-utils.inc', 'interfaces.inc', 'gwlb.inc', 'openvpn.inc', 'service-utils.inc', 'system.inc', 'filter.inc', 'shaper.inc'] as $f) {
     @include_once $f;
 }
 global $config;
@@ -36,6 +38,115 @@ $lista = function ($x) {
 $ctl = function ($n) {
     return trim((string) shell_exec('/sbin/sysctl -n '.$n.' 2>/dev/null'));
 };
+$ver = function ($p) use (&$cfg) {
+    $x = $cfg;
+    foreach (explode('/', $p) as $k) {
+        $x = is_array($x) && isset($x[$k]) ? $x[$k] : null;
+    }
+
+    return $x;
+};
+// Links de internet IPv4, na ordem em que o pfSense os escolhe.
+$links = function () use ($ver, $lista) {
+    $rota = (string) shell_exec('/sbin/route -n get -inet default 2>/dev/null');
+    $gw = preg_match('/gateway: (\S+)/', $rota, $m) ? $m[1] : '';
+    $if = preg_match('/interface: (\S+)/', $rota, $m) ? $m[1] : '';
+    $st = return_gateways_status(true);
+    $r = [];
+    foreach (return_gateways_array(false) as $n => $g) {
+        $real = isset($g['interface']) ? (string) $g['interface'] : '';
+        if ($g['ipprotocol'] !== 'inet' || $real === '' || preg_match('/^(lo|ovpn|tun_wg|wg|ipsec|gif|gre)/', $real)) {
+            continue;
+        }
+        $nome = isset($g['friendlyifdescr']) ? (string) $g['friendlyifdescr'] : '';
+        $r[(string) $n] = ['id' => (string) $n, 'nome' => $nome !== '' && $nome !== $n ? "$nome ($n)" : (string) $n, 'gateway' => (string) $g['gateway'], 'ok' => ! isset($st[$n]) || strpos((string) $st[$n]['status'], 'down') === false, 'uso' => $real === $if && ($g['gateway'] === $gw || ! filter_var($g['gateway'], FILTER_VALIDATE_IP)), 'principal' => false];
+    }
+    $p = (string) $ver('gateways/defaultgw4');
+    foreach ($lista($ver('gateways/gateway_group')) as $x) {
+        if ($x['name'] === $p) {
+            foreach ((array) $x['item'] as $i) {
+                $i = explode('|', $i);
+                if (isset($i[1]) && $i[1] === '1') {
+                    $p = $i[0];
+                    break;
+                }
+            }
+        }
+    }
+    if (! isset($r[$p])) {
+        $p = (string) key($r);
+    }
+    if (isset($r[$p])) {
+        $r[$p]['principal'] = true;
+    }
+
+    return $r;
+};
+if ($link !== null) {
+    // Troca o gateway padrão entre os que já existem. O escolhido vira o primeiro de um grupo com os outros na reserva: se ele cair, a internet segue.
+    $fim = function ($x) {
+        ob_end_clean();
+        echo 'SJ1', json_encode($x), "\n";
+        exit;
+    };
+    try {
+        $l = $links();
+        if (! isset($l[$link])) {
+            $fim(['erro' => 'link não encontrado no pfSense']);
+        }
+        if (! $l[$link]['ok']) {
+            $fim(['erro' => 'este link está fora do ar']);
+        }
+        $arq = '/cf/conf/sj_link.json';
+        $antes = is_file($arq) ? json_decode((string) file_get_contents($arq), true) : null;
+        $grupos = array_values(array_filter($lista($ver('gateways/gateway_group')), function ($g) {
+            return $g['name'] !== 'SJ_LINK';
+        }));
+        if (is_array($antes) && $antes['link'] === $link) {
+            $padrao = (string) $antes['padrao'];
+            @unlink($arq);
+        } else {
+            if (! is_array($antes)) {
+                $ini = key(array_filter($l, function ($x) {
+                    return $x['principal'];
+                }));
+                if ($ini === $link) {
+                    $fim(['ok' => true]);
+                }
+                file_put_contents($arq, json_encode(['link' => $ini, 'padrao' => (string) $ver('gateways/defaultgw4')]));
+            }
+            $it = ["$link|1|address"];
+            foreach (array_keys($l) as $n) {
+                if ((string) $n !== $link) {
+                    $it[] = "$n|2|address";
+                }
+            }
+            $grupos[] = ['name' => 'SJ_LINK', 'item' => $it, 'trigger' => 'down', 'descr' => 'Link escolhido no painel da Informatica Sao Jose'];
+            $padrao = 'SJ_LINK';
+        }
+        if (function_exists('config_set_path')) {
+            config_set_path('gateways/gateway_group', $grupos);
+            config_set_path('gateways/defaultgw4', $padrao);
+        } else {
+            $config['gateways']['gateway_group'] = $grupos;
+            $config['gateways']['defaultgw4'] = $padrao;
+        }
+        write_config('Painel Sao Jose: link padrao '.$link);
+        setup_gateways_monitor();
+        system_routing_configure();
+        filter_configure();
+        $fim(['ok' => true]);
+    } catch (Throwable $e) {
+        $fim(['erro' => 'o pfSense não aceitou a mudança: '.$e->getMessage()]);
+    }
+}
+$ler('links', function () use (&$d, $links, $lista, $ver) {
+    $d['links'] = array_values($links());
+    // Regra com gateway próprio ignora o padrão.
+    $d['regras_gw'] = count(array_filter($lista($ver('filter/rule')), function ($r) {
+        return ! empty($r['gateway']) && ! isset($r['disabled']);
+    }));
+});
 $ler('sistema', function () use (&$d, $ctl) {
     $a = array_map('floatval', preg_split('/\s+/', $ctl('kern.cp_time')));
     usleep(500000);

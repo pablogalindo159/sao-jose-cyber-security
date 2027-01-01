@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\Dispositivo;
 
-/** Chave de acesso do pfSense: só serve para ler, e só a partir da máquina do cliente. */
+/** Chave de acesso do pfSense: lê a situação e, com ações permitidas, troca o link padrão. Só vale a partir da máquina do cliente. */
 class PfSense
 {
     public const PREFIXO = 'ed25519:';
@@ -31,6 +31,9 @@ class PfSense
     {
         $pub = sodium_crypto_sign_publickey(sodium_crypto_sign_seed_keypair(base64_decode(substr((string) $d->int_senha, strlen(self::PREFIXO)))));
         $php = preg_replace('/^<\?php\s*/', '', file_get_contents(resource_path('pfsense/leitura.php')));
+        if ($d->permite_acoes) {
+            $php = str_replace('$trocar = false;', '$trocar = true;', $php);
+        }
         $cmd = '/usr/local/bin/php -r \"eval(gzinflate(base64_decode(\''.base64_encode(gzdeflate($php, 9)).'\')));\"';
 
         return 'restrict,from="'.implode(',', $origens).'",command="'.$cmd.'" ssh-ed25519 '.base64_encode(self::campo('ssh-ed25519').self::campo($pub)).' sao-jose-cyber-security';

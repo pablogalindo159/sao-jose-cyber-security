@@ -53,6 +53,8 @@ type Dados struct {
 	// Nulo quando não deu para ler.
 	Links  []Link  `json:"links,omitempty"`
 	Desvio *Desvio `json:"desvio,omitempty"`
+	// Regras do firewall que escolhem o link por conta própria.
+	RegrasGW int `json:"regras_gw,omitempty"`
 }
 
 type Interface struct {

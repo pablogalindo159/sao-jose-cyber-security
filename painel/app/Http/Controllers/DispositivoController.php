@@ -95,7 +95,13 @@ class DispositivoController extends Controller
     private const ACOES = [
         'mikrotik_reiniciar' => 'routeros', 'mikrotik_ligar_interface' => 'routeros', 'mikrotik_desligar_interface' => 'routeros', 'mikrotik_remover_peer' => 'routeros',
         'opnsense_reiniciar_servico' => 'opnsense', 'opnsense_reiniciar' => 'opnsense', 'backup' => null, 'foto' => null,
+        'mikrotik_usar_link' => 'routeros', 'mikrotik_links_fim' => 'routeros', 'opnsense_usar_link' => 'opnsense', 'pfsense_usar_link' => 'pfsense',
     ];
+
+    private function appServe(Dispositivo $d): bool
+    {
+        return version_compare((string) $d->maquina?->versao_app, config('links.versao_app'), '>=');
+    }
 
     public function acao(Request $r, Dispositivo $dispositivo)
     {
@@ -113,15 +119,60 @@ class DispositivoController extends Controller
             'mikrotik_ligar_interface', 'mikrotik_desligar_interface' => collect($x['interfaces'] ?? [])->contains('nome', $d['interface'] ?? ''),
             'mikrotik_remover_peer' => ! empty($d['chave']) && collect($x['peers'] ?? [])->contains('chave', $d['chave']),
             'opnsense_reiniciar_servico' => ! empty($d['servico']) && collect($x['servicos'] ?? [])->contains('id', $d['servico']),
+            'mikrotik_usar_link', 'opnsense_usar_link', 'pfsense_usar_link' => $this->appServe($dispositivo) && collect($x['links'] ?? [])->contains(fn ($l) => $l['id'] === ($d['interface'] ?? '') && $l['ok']),
+            'mikrotik_links_fim' => $this->appServe($dispositivo),
             default => true,
         };
         if (! $existe) {
             return back()->withErrors(['interface' => 'Item não encontrado na última leitura do equipamento.']);
         }
         $par = array_map('strval', array_filter(array_diff_key($d, ['tipo' => 1])));
+        if ($t === 'mikrotik_usar_link' && ! empty(collect($x['links'])->firstWhere('id', $par['interface'])['principal'])) {
+            $par['principal'] = '1';
+        }
+        if ($t === 'mikrotik_links_fim') {
+            $dispositivo->update(['balanceamento' => null]);
+        }
         $this->pedir($r, $dispositivo, $t, $par);
 
-        return back()->with('ok', 'Pedido enviado. O resultado aparece em até um minuto.');
+        return back()->with('ok', str_ends_with($t, '_link') ? 'Pedido enviado. O app testa a internet antes de confirmar: leva até dois minutos.' : 'Pedido enviado. O resultado aparece em até um minuto.');
+    }
+
+    public function balancear(Request $r, Dispositivo $dispositivo)
+    {
+        abort_unless($dispositivo->maquina_id && $dispositivo->integracao === 'routeros' && $dispositivo->permite_acoes && $this->appServe($dispositivo), 403);
+        $ids = collect($dispositivo->dados['links'] ?? [])->where('principal', false)->pluck('id')->all();
+        $v = 'required|numeric|between:1,100000';
+        $d = $r->validate(['reserva' => ['required', Rule::in($ids)], 'down' => $v, 'up' => $v, 'liga' => 'required|integer|between:50,99', 'volta' => 'required|integer|between:20,95|lt:liga',
+            'pesados' => 'nullable|array', 'pesados.*' => Rule::in(array_keys(config('links.pesados'))), 'pcs' => 'nullable|string|max:3000', 'fixos' => 'nullable|string|max:5000'],
+            ['volta.lt' => 'A volta precisa ser menor que o limite para desviar.']);
+        $partes = fn ($t) => collect(preg_split('/[\s,;]+/', (string) $t, -1, PREG_SPLIT_NO_EMPTY));
+        $pcs = $partes($d['pcs'] ?? '')->unique()->take(200)->values();
+        foreach ($pcs as $p) {
+            [$ip, $m] = array_pad(explode('/', $p, 2), 2, '32');
+            if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || ! ctype_digit($m) || $m < 8 || $m > 32) {
+                return back()->withInput()->withErrors(['pcs' => "Endereço inválido: $p"]);
+            }
+        }
+        $fixos = collect();
+        foreach ($partes($d['fixos'] ?? '') as $s) {
+            if (! $x = \App\Services\BloqueioSites::dominio($s)) {
+                return back()->withInput()->withErrors(['fixos' => "Site inválido: $s"]);
+            }
+            $fixos->push($x);
+        }
+        $pes = array_values($d['pesados'] ?? []);
+        if (! $pes && $pcs->isEmpty()) {
+            return back()->withInput()->withErrors(['pesados' => 'Escolha o que pode ir para o outro link.']);
+        }
+        $fx = $fixos->merge(config('links.fixos'))->unique();
+        $sites = collect($pes)->flatMap(fn ($k) => config("links.pesados.$k.sites"))->unique()->diff($fx);
+        $dispositivo->update(['balanceamento' => ['reserva' => $d['reserva'], 'down' => +$d['down'], 'up' => +$d['up'], 'liga' => (int) $d['liga'], 'volta' => (int) $d['volta'], 'pesados' => $pes, 'pcs' => $pcs->all(), 'fixos' => $fixos->unique()->values()->all()]]);
+        $par = ['interface' => $d['reserva'], 'down' => (string) +$d['down'], 'up' => (string) +$d['up'], 'liga' => (string) $d['liga'], 'volta' => (string) $d['volta']];
+        Comando::create(['maquina_id' => $dispositivo->maquina_id, 'dispositivo_id' => $dispositivo->id, 'user_id' => $r->user()->id, 'tipo' => 'mikrotik_balancear', 'parametros' => $par + ['pcs' => $pcs->join(','), 'pesados' => $sites->join(','), 'fixos' => $fx->join(',')]]);
+        Auditoria::registrar(Comando::NOMES['mikrotik_balancear'], $dispositivo->cliente->nome.' / '.$dispositivo->nome, $par + ['pesados' => implode(', ', $pes), 'pcs' => $pcs->join(', ')]);
+
+        return redirect($dispositivo->link().'#links')->with('ok', 'Pedido enviado. O app monta, testa o outro link e confirma em até dois minutos.');
     }
 
     private function pedir(Request $r, Dispositivo $d, string $tipo, array $par): void

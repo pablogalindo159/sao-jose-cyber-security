@@ -157,11 +157,13 @@ class Avaliador
             $d->erro_integracao = $x['erro'] ?? null;
             if (is_array($x['dados'] ?? null) && empty($x['erro'])) {
                 $dados = $this->limpar($x['dados']);
+                $antes = $d->dados ?? [];
                 $d->fill(['dados' => $dados, 'dados_em' => now()]);
                 $this->trafego($d, $dados['interfaces'] ?? []);
                 $this->avaliarDados($d, $dados);
                 $this->vigiados($d, $dados);
                 $this->vpn($d, $dados);
+                $this->links($d, $dados, $antes);
             }
             $d->save();
         }
@@ -249,6 +251,48 @@ class Avaliador
         if (! empty($x['ovpn_lido'])) {
             app(AcessosVpn::class)->registrar($d, $x['ovpn_usuarios'] ?? []);
         }
+    }
+
+    /** Qual link está em uso, qual caiu e quando o roteador passou para o reserva. */
+    private function links(Dispositivo $d, array $x, array $antes): void
+    {
+        if (empty($x['links'])) {
+            return;
+        }
+        $l = collect($x['links']);
+        $uso = $l->where('uso', true);
+        $pri = $l->firstWhere('principal', true);
+        $dv = $x['desvio'] ?? [];
+        $ev = fn ($t) => Evento::create(['cliente_id' => $d->cliente_id, 'dispositivo_id' => $d->id, 'tipo' => 'link', 'detalhe' => mb_substr($t, 0, 250), 'quantidade' => 1, 'ocorrido_em' => now()]);
+        $era = collect($antes['links'] ?? [])->where('uso', true)->pluck('nome')->join(', ');
+        $e = $uso->pluck('nome')->join(', ');
+        if ($era !== '' && $e !== '' && $era !== $e) {
+            $ev("Passou de $era para $e");
+        }
+        $foi = $antes['desvio'] ?? [];
+        if (! empty($dv['excesso']) && ! empty($dv['agora']) !== ! empty($foi['agora'])) {
+            $ev(! empty($dv['agora']) ? "Principal cheio: o que é pesado vai para {$dv['reserva']}" : 'Principal aliviou: desvio encerrado');
+        }
+        $cont = $d->contadores ?? [];
+        $reserva = $pri && $uso->isNotEmpty() && ! $uso->contains('id', $pri['id']) && empty($dv['tudo']);
+        $this->contar($d, $cont, 'linkres', ! $reserva, 'alta', 'Internet pelo link reserva: '.$e.'. Principal: '.($pri['nome'] ?? ''));
+        // No OPNsense e no pfSense, a queda de cada link já vem pelos gateways.
+        $vistos = [];
+        if ($d->integracao === 'routeros') {
+            foreach ($l as $i) {
+                $vistos[] = $k = 'lk:'.substr(sha1($i['id']), 0, 10);
+                $this->contar($d, $cont, $k, ! empty($i['ok']) || ($reserva && ! empty($i['principal'])), 'alta', "Link fora do ar: {$i['nome']}");
+            }
+            foreach (array_keys($cont) as $k) {
+                if (str_starts_with((string) $k, 'lk:') && ! in_array($k, $vistos, true)) {
+                    $this->resolver($d, $k);
+                    unset($cont[$k]);
+                }
+            }
+            // Link fora do ar já explica o desvio parado.
+            $this->contar($d, $cont, 'desvio', empty($dv['parado']) || ! empty(collect($l)->firstWhere('id', $dv['reserva'] ?? '')) && empty(collect($l)->firstWhere('id', $dv['reserva'])['ok']), 'media', 'Desvio entre links parado: '.($dv['reserva'] ?? '').' sem internet');
+        }
+        $d->contadores = $cont;
     }
 
     /** Peers, serviços e canais que o técnico pediu para vigiar. */

@@ -151,6 +151,7 @@ Route::middleware(['auth', '2fa'])->group(function () {
         Route::post('dns/{servidor}/aviso', [BloqueioController::class, 'aviso']);
         Route::delete('dns/{servidor}', [BloqueioController::class, 'excluir']);
         Route::delete('racks/{rack}', [RackController::class, 'excluir']);
+        Route::post('dispositivos/{dispositivo}/balanceamento', [DispositivoController::class, 'balancear']);
         Route::post('dispositivos/{dispositivo}/peers', [DispositivoController::class, 'criarPeer']);
         Route::get('copias/{copia}', [DispositivoController::class, 'copia']);
         Route::get('copias/{copia}/baixar', [DispositivoController::class, 'baixarCopia']);

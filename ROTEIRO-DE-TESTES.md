@@ -52,6 +52,9 @@ Teste nas suas lojas antes de instalar em cliente. Anote o que não bater e o te
 - [ ] Horário livre abriu e fechou na hora certa
 - [ ] Fora do movimento: copiou a configuração do MikroTik e aplicou os comandos
 - [ ] Atualizações do Windows em um PC da loja: instalou, avisou 10 minutos antes, reiniciou e apareceu como Pronta
+- [ ] Links: botão "Usar este link" trocou e voltou, em cada marca que você usa
+- [ ] Links: tirou o cabo do principal, chegou o aviso e a internet seguiu pelo reserva
+- [ ] Balanceamento no MikroTik da loja: com um download grande, o desvio ligou em 2 minutos e o banco continuou aberto
 - [ ] Em cada PC: Instagram bloqueado no Chrome e no Edge do PC escolhido, e aberto nos outros. Desligou no painel: voltou a abrir
 - [ ] No roteador: a situação mudou para "Lista lida" e o site parou de abrir na rede
 - [ ] Desligou a máquina do DNS: a internet continuou e o alerta chegou. Ligou: o bloqueio voltou

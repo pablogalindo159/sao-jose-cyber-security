@@ -20,7 +20,7 @@ import (
 )
 
 // O pfSense não tem API de fábrica. A chave instalada nele só executa a leitura:
-// o texto enviado aqui escolhe entre "dados" e "copia", nada mais.
+// o texto enviado aqui escolhe entre "dados", "copia" e "link NOME", nada mais.
 
 func chavePFSense(s string) (ssh.Signer, error) {
 	b64, ok := strings.CutPrefix(s, "ed25519:")
@@ -120,6 +120,8 @@ type respostaPFSense struct {
 		MS, Perda                 float64
 		SemMonitor                bool `json:"sem_monitor"`
 	} `json:"gateways"`
+	Links        []Link    `json:"links"`
+	RegrasGW     int       `json:"regras_gw"`
 	Servicos     []Servico `json:"servicos"`
 	DHCP         []Lease   `json:"dhcp"`
 	Ovpn         *[]Ovpn   `json:"ovpn"`
@@ -157,6 +159,11 @@ func coletarPFSense(a Alvo) (*Dados, string, []Evento, error) {
 	for _, g := range r.Gateways {
 		d.Gateways = append(d.Gateways, novoGateway(g.Nome, g.IP, g.Estado+" "+g.Detalhe, g.MS, g.Perda, g.SemMonitor))
 	}
+	for _, l := range r.Links {
+		l.Nome, l.ID, l.Gateway = cortar(l.Nome, 100), cortar(l.ID, 60), cortar(l.Gateway, 60)
+		d.Links = append(d.Links, l)
+	}
+	d.RegrasGW = r.RegrasGW
 	for _, s := range r.Servicos {
 		d.Servicos = append(d.Servicos, Servico{Nome: cortar(s.Nome, 100), Ativo: s.Ativo})
 	}

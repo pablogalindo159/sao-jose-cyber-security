@@ -18,6 +18,7 @@ class Comando extends Model
         'mikrotik_criar_peer' => 'Criar peer WireGuard', 'mikrotik_remover_peer' => 'Remover peer WireGuard', 'backup' => 'Copiar configuração',
         'opnsense_reiniciar_servico' => 'Reiniciar serviço', 'opnsense_reiniciar' => 'Reiniciar OPNsense', 'servico_reiniciar' => 'Reiniciar serviço',
         'mikrotik_bloquear_ip' => 'Bloquear IP', 'mikrotik_liberar_ip' => 'Liberar IP', 'mikrotik_corrigir' => 'Corrigir vulnerabilidade', 'mikrotik_voltar' => 'Desfazer correção', 'fraqueza_corrigir' => 'Corrigir vulnerabilidade', 'fraqueza_voltar' => 'Desfazer correção',
+        'mikrotik_usar_link' => 'Trocar o link', 'opnsense_usar_link' => 'Trocar o link', 'pfsense_usar_link' => 'Trocar o link', 'mikrotik_balancear' => 'Montar balanceamento', 'mikrotik_links_fim' => 'Remover balanceamento',
         'foto' => 'Imagem da câmera', 'rustdesk_senha' => 'Senha de acesso remoto',
         'rustdesk_fixa' => 'Senha fixa de acesso remoto', 'rustdesk_fixa_fim' => 'Desligar senha fixa',
     ];

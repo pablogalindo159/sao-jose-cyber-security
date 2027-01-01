@@ -168,6 +168,31 @@ Precisa do app 1.6, que se atualiza sozinho.
 - **Histórico:** menu **VPN > Histórico de acessos**, com entrada, saída, IP de origem e volume. Guarda 180 dias (`SJ_DIAS_VPN`). Só técnico e administrador veem.
 - **Limites:** uma leitura por minuto; conexão mais curta pode não aparecer. IPsec aparece só como serviço rodando ou parado. Avise os funcionários de que o acesso à VPN é registrado.
 
+## Links de internet
+
+Precisa do app 1.15. Na página do MikroTik, OPNsense ou pfSense aparecem os links, qual está em uso e quais caíram. Há alerta quando a internet passa para o reserva.
+
+**Trocar o link (administrador, com "ações" permitidas no equipamento)**
+
+| Equipamento | Como troca | O que precisa |
+|---|---|---|
+| MikroTik | Conexões novas vão para o outro link; as abertas terminam onde estão | RouterOS 7.12 ou mais novo; usuário com read, write, test e api |
+| OPNsense | Muda a prioridade do gateway | Privilégio "System: Gateways" na chave da API |
+| pfSense | Cria um grupo `SJ_LINK` com o escolhido primeiro e os outros na reserva | Permitir ações e colar de novo a linha da chave |
+
+- **Teste antes de confirmar:** o app abre uma conexão nova até o painel. Se falhar, volta ao link anterior.
+- **MikroTik:** se o app sumir no meio, o próprio roteador desfaz em 4 minutos. Se o reserva ficar sem internet, tudo volta ao principal.
+- **Regra de firewall com gateway próprio** (OPNsense e pfSense) não segue o botão.
+
+**Balanceamento no MikroTik**
+
+- Com o principal acima de 90% por 2 minutos, vídeo, redes sociais, atualizações do Windows e os PCs escolhidos vão para o outro link. Volta abaixo de 70% por 10 minutos.
+- Bancos, maquininhas, governo, VPN, telefonia e tudo o que não for reconhecido ficam no principal. As listas estão em `painel/config/links.php`.
+- Roda dentro do roteador, mesmo com o painel fora do ar. Tudo que é criado tem o comentário `SJ-LINK`; "Remover do roteador" apaga.
+- Só reconhece os sites se os PCs usarem o MikroTik como DNS. Com servidor de domínio, escolha PCs ou redes.
+- Não é montado se o roteador já tiver marcação própria de conexões, regras de rota ou divisão entre links.
+- IPv6 não é desviado.
+
 ## Módulos opcionais
 
 | Módulo | Como ligar | Onde abre |

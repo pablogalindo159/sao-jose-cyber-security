@@ -158,6 +158,8 @@ class BloqueioSites
         foreach ($s->internos ?? [] as $i) {
             $l[] = "/ip dns static add name={$i['dominio']} type=FWD forward-to={$i['servidor']} match-subdomain=yes $c";
         }
+        // O balanceamento de links usa os mesmos nomes: o bloqueio vence.
+        $l[] = ':foreach d in={'.implode(';', array_map(fn ($d) => "\"$d\"", self::principais($g) ?: ['nada'])).'} do={/ip dns static remove [find name=$d comment="SJ-LINK site"]}';
         foreach ($g->permitidos as $d) {
             $l[] = "/ip dns static add name=$d type=FWD forward-to=1.1.1.1 match-subdomain=yes $c";
         }

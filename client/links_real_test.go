@@ -171,6 +171,15 @@ func TestLinksNoRouterOSReal(t *testing.T) {
 		t.Fatal("não voltou ao principal")
 	}
 
+	// O bloqueio de sites tira os nomes que o balanceamento usa.
+	if _, err := m.executar("/execute", `=script=:foreach d in={"raw.githubusercontent.com";"nada.com"} do={/ip dns static remove [find name=$d comment="SJ-LINK site"]}`); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2 * time.Second)
+	if l, _ := m.executar("/ip/dns/static/print", "?name=raw.githubusercontent.com"); len(l) != 0 {
+		t.Fatal("o bloqueio não tirou o site do balanceamento")
+	}
+
 	// Falha na prova: desfaz tudo.
 	testarSaida = func() error { return fmt.Errorf("de mentira") }
 	if err := linksRouterOS(a, "mikrotik_balancear", par); err == nil || !strings.Contains(err.Error(), "Desfiz tudo") {
