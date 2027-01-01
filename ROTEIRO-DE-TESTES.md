@@ -114,6 +114,12 @@ Teste nas suas lojas antes de instalar em cliente. Anote o que não bater e o te
 - [ ] Em um PC de teste, regra de 1 minuto: tirou da tomada, o aviso apareceu; devolveu a energia e o desligamento foi cancelado
 - [ ] Repetiu sem devolver: desligou sozinho, e ao ligar o aviso apareceu no painel
 
+## 6.9 Envio direto do roteador
+- [ ] Gerou o comando, colou no roteador e apareceu "Pronto"
+- [ ] Em 2 minutos a página mostra processador, links e velocidade parecidos com os do roteador
+- [ ] Parou o envio (ou tirou a internet): o alerta chegou em uns 5 minutos e fechou ao voltar
+- [ ] Com o servidor junto: desligou o app do servidor e o roteador continuou aparecendo
+
 ## 7. Atendimento
 - [ ] Abriu chamado, registrou tempo e anexo, resolveu
 - [ ] Acesso remoto: conectou, encerrou, lançou o tempo; a senha antiga não funciona mais

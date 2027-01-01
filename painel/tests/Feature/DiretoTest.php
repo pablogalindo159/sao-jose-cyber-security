@@ -182,6 +182,16 @@ class DiretoTest extends TestCase
         $this->assertSame(1, Copia::where('dispositivo_id', $p->id)->count());
     }
 
+    public function test_a_chave_nao_fica_guardada_no_painel(): void
+    {
+        [$d, $t] = $this->roteador('mikrotik', ['fazer_backup' => true]);
+        $this->envia($t, $this->ros(1, ["log\t*1\t10:00\t,system,info\tnew script added Bearer $t fim"]));
+        $this->assertStringContainsString('Bearer [chave] fim', $d->fresh()->dados['logs'][0]);
+        $q = substr($t, 0, 20)."\\\r\n    ".substr($t, 20);
+        $this->envia($t, "# 1 by RouterOS 7.18\n/system script add source=\"Bearer $q fim\"\n".str_repeat('x', 60), '/copia/0/1');
+        $this->assertStringContainsString('Bearer [chave] fim', Copia::sole()->conteudo);
+    }
+
     public function test_junto_com_o_servidor(): void
     {
         $m = Maquina::forceCreate(['uuid' => (string) str()->uuid(), 'cliente_id' => $this->c->id, 'identificador' => str_repeat('a', 64), 'token_hash' => hash('sha256', str_repeat('t', 64)), 'nome' => 'SRV', 'tipo' => 'servidor', 'sistema' => 'windows', 'versao_app' => '1.16.0', 'visto_em' => now()])->fresh();

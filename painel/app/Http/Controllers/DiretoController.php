@@ -27,7 +27,7 @@ class DiretoController extends Controller
     {
         abort_unless(isset(LeituraDireta::INTEGRACAO[$dispositivo->tipo]) && $dispositivo->cliente->ativo && ($dispositivo->integracao === null || $dispositivo->integracao === 'snmp' || $dispositivo->integracao === LeituraDireta::INTEGRACAO[$dispositivo->tipo]), 404);
         if (! str_starts_with(LeituraDireta::url(), 'https://') && ! config('sj.credenciais_sem_https')) {
-            return back()->withErrors(['direto' => 'O painel precisa de HTTPS para usar o modo direto.']);
+            return back()->withErrors(['direto' => 'O painel precisa de HTTPS para usar o envio direto.']);
         }
         if ($dispositivo->integracao === 'snmp') {
             return back()->withErrors(['direto' => 'Este equipamento usa SNMP. Edite e tire a integração antes.']);
@@ -61,6 +61,15 @@ class DiretoController extends Controller
         return $d;
     }
 
+    /** O MikroTik repete o script, com a chave, no registro e no export. Ela não fica guardada no painel. */
+    private function semChave(Request $r, string $s): string
+    {
+        // O export quebra linha no meio do texto.
+        $p = implode('(?:\\\\\\r?\\n\\s*)?', str_split((string) $r->bearerToken()));
+
+        return preg_replace("/$p/", '[chave]', $s) ?? $s;
+    }
+
     public function instalar(Request $r)
     {
         $d = $this->equipamento($r);
@@ -75,7 +84,7 @@ class DiretoController extends Controller
         $b = $r->getContent();
         abort_if(strlen($b) > 4_000_000, 413);
         try {
-            $l->receber($d, $b, $r->ip());
+            $l->receber($d, $this->semChave($r, $b), $r->ip());
         } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -109,7 +118,7 @@ class DiretoController extends Controller
         if (! $ok) {
             return response()->json(['message' => 'Cópia incompleta.'], 422);
         }
-        $x = $c->receber($d, preg_replace('/^# .*by RouterOS.*\r?\n/m', '', $t), null);
+        $x = $c->receber($d, $this->semChave($r, preg_replace('/^# .*by RouterOS.*\r?\n/m', '', $t)), null);
 
         return response()->json(['message' => $x['texto']], $x['ok'] ? 200 : 422);
     }

@@ -141,6 +141,29 @@ Menu **Backup**. O painel consulta a API a cada hora. Só lê: não altera, não
 - **Horário:** o IDrive informa a hora sem fuso. Compare a primeira com o console deles; pode haver diferença de horas, sem efeito nos alertas.
 - **Limite:** mostra que o backup rodou, não quais pastas ele cobre. Teste a restauração todo mês.
 
+## Envio direto do roteador (sem computador na rede)
+
+MikroTik, pfSense e OPNsense podem enviar a leitura sozinhos, a cada minuto. Nenhuma porta é aberta.
+
+1. Cadastre o roteador e, em **Máquina que verifica**, escolha **Nenhuma: o roteador envia direto**. Se já houver um computador, deixe-o e use os dois.
+2. Como administrador, abra **Envio direto** na página do roteador e clique em **Gerar o comando**.
+3. Cole no roteador: MikroTik em **New Terminal**; pfSense em **Diagnostics > Command Prompt**; OPNsense por SSH, opção 8.
+
+| | Computador com o app | Envio direto |
+|---|---|---|
+| Processador, links, tráfego, VPN, DHCP | Sim | Sim (OPNsense sem DHCP) |
+| Cópia da configuração | Sim | Sim (MikroTik a partir do 7.13) |
+| Trocar link, reiniciar, balancear | Sim | Não |
+| Outros equipamentos e proteção dos PCs | Sim | Não |
+| Latência e perda de pacotes do roteador | Sim | Não |
+
+- **Os dois juntos:** o computador manda na leitura e nas ações. Se ele ficar 3 minutos sem ler, o envio direto assume.
+- **Parou de enviar:** sem computador, vira "sem contato" em uns 5 minutos. Pode ser internet, energia ou o envio parado.
+- **Só envia:** o roteador não recebe ordens do painel e o script não se atualiza. Quando mudar o script ou a opção da cópia, gere e cole de novo.
+- **A chave:** só grava dados daquele roteador. Gerar outra cancela a anterior.
+- **MikroTik:** instala a raiz pública da Let's Encrypt para conferir o certificado do painel. Precisa da hora certa. Aparelho novo pode pedir `/system/device-mode/update mode=advanced` e o botão.
+- **Remover:** o comando aparece na mesma página.
+
 ## pfSense e OpenVPN
 
 Precisa do app 1.6, que se atualiza sozinho.
