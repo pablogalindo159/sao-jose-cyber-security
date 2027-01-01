@@ -80,7 +80,7 @@ class AgenteController extends Controller
             'verificacoes.*.ms' => 'nullable|integer|between:0,60000', 'verificacoes.*.perda' => 'nullable|integer|between:0,100',
             'detalhes' => 'nullable|array|max:500', 'detalhes.*.id' => 'required|integer', 'detalhes.*.erro' => 'nullable|string|max:250',
             'detalhes.*.cert' => ['nullable', 'regex:/^[a-fA-F0-9]{64}$/'], 'detalhes.*.dados' => 'nullable|array',
-            'eventos' => 'nullable|array|max:200', 'eventos.*.tipo' => ['required', Rule::in(['login_falha', 'login_ok', 'usuario_criado', 'admin_adicionado', 'log_apagado', 'servico_instalado', 'ameaca', 'varredura', 'bloqueio', 'ransomware', 'ransomware_desligou'])],
+            'eventos' => 'nullable|array|max:200', 'eventos.*.tipo' => ['required', Rule::in(['login_falha', 'login_ok', 'usuario_criado', 'admin_adicionado', 'log_apagado', 'servico_instalado', 'ameaca', 'varredura', 'bloqueio', 'ransomware', 'ransomware_desligou', 'acesso_local'])],
             'eventos.*.usuario' => 'nullable|string|max:100', 'eventos.*.ip' => 'nullable|string|max:45', 'eventos.*.detalhe' => 'nullable|string|max:250',
             'eventos.*.quantidade' => 'required|integer|between:1,1000000', 'eventos.*.dispositivo' => 'nullable|integer',
             'vizinhos' => 'nullable|array|max:1000', 'vizinhos.*.ip' => 'required|ip', 'vizinhos.*.mac' => ['required', 'regex:/^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/'],

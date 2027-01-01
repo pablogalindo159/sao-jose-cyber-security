@@ -138,6 +138,7 @@ func rodar(ctx context.Context) error {
 	sdns.carregar()
 	prot := novaProtecao(c.Servidor)
 	defer prot.encerrar()
+	go senhaDoSuporte.rodar(ctx)
 	prot.carregar()
 	arqs := novoAuditor()
 	var fraquezas []Fraqueza
@@ -181,6 +182,7 @@ func rodar(ctx context.Context) error {
 			}
 			pendentes = append(pendentes, l.Eventos...)
 		}
+		pendentes = append(pendentes, senhaDoSuporte.tirarEventos()...)
 		s.Servicos = estadoServicos(servicos)
 		s.Testes = verificar(alvos)
 		var ev []Evento

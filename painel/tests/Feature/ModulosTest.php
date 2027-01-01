@@ -329,6 +329,15 @@ class ModulosTest extends TestCase
         $this->como('tecnico');
         $this->post("/acessos/{$a->id}/encerrar", ['minutos' => 5])->assertSessionHasNoErrors();
         $this->assertSame([], $this->enviar()->json('comandos'));
+        // Alguém gerou a temporária no computador: o próximo acesso manda a fixa de novo, e só nesse.
+        $this->enviar(['eventos' => [['tipo' => 'acesso_local', 'detalhe' => 'Senha temporária gerada no próprio computador', 'quantidade' => 1]]])->assertOk();
+        $this->assertSame(0, Incidente::where('categoria', 'seguranca')->count());
+        $this->post("$url/acessar")->assertRedirect();
+        $a = Acesso::latest('id')->first();
+        $this->assertSame('pendente', $a->comando->estado ?? 'pendente');
+        $this->assertSame($senha, $responder(true));
+        $this->get("/acessos/{$a->id}")->assertSee($senha);
+        $this->post("/acessos/{$a->id}/encerrar", ['minutos' => 5])->assertSessionHasNoErrors();
 
         // Troca recusada pela máquina mantém a atual; depois troca e desliga.
         $this->como();

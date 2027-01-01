@@ -8,6 +8,7 @@ use App\Models\Comando;
 use App\Models\Incidente;
 use App\Models\Maquina;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -29,7 +30,7 @@ class AcessoRemotoController extends Controller
             }
             // Com senha fixa conecta na hora. Sem ela, 24 caracteres aleatórios válidos só para esta sessão.
             $c = Comando::create(['maquina_id' => $maquina->id, 'user_id' => $r->user()->id, 'tipo' => 'rustdesk_senha', 'parametros' => ['senha' => $maquina->senha_fixa ?: Str::random(24)]]
-                + ($maquina->senha_fixa ? ['estado' => 'ok', 'resultado' => 'Senha fixa'] : []));
+                + ($maquina->senha_fixa && ! Cache::pull("senha_local:{$maquina->id}") ? ['estado' => 'ok', 'resultado' => 'Senha fixa'] : []));
 
             return Acesso::create(['maquina_id' => $maquina->id, 'user_id' => $r->user()->id, 'comando_id' => $c->id, 'inicio' => now()]);
         });

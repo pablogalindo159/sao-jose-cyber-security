@@ -215,6 +215,16 @@ Section
   ; O Explorer abre o ícone com o usuário comum, sem privilégio de administrador.
   Exec '"$WINDIR\explorer.exe" "$INSTDIR\sjcyber-bandeja.exe"'
 
+  ; Atalho que abre a janela com o botão do WhatsApp. Só na primeira vez: se apagarem, não volta.
+  ReadRegStr $0 HKLM "${CHAVE}" "AtalhoCriado"
+  ${If} $0 != "1"
+    SetShellVarContext all
+    CreateShortcut "$DESKTOP\Suporte São José.lnk" "$INSTDIR\sjcyber-bandeja.exe" "suporte" "$INSTDIR\sjcyber-bandeja.exe" 0 SW_SHOWNORMAL "" "Solicitar suporte à Informática São José"
+    CreateShortcut "$SMPROGRAMS\Suporte São José.lnk" "$INSTDIR\sjcyber-bandeja.exe" "suporte" "$INSTDIR\sjcyber-bandeja.exe" 0 SW_SHOWNORMAL "" "Solicitar suporte à Informática São José"
+    SetShellVarContext current
+    WriteRegStr HKLM "${CHAVE}" "AtalhoCriado" "1"
+  ${EndIf}
+
   WriteUninstaller "$INSTDIR\remover.exe"
   WriteRegStr HKLM "${CHAVE}" "DisplayName" "${PRODUTO}"
   WriteRegStr HKLM "${CHAVE}" "DisplayVersion" "${VERSAO}"
@@ -235,6 +245,10 @@ Section "Uninstall"
   Pop $0
   Sleep 500
   DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "SJCyberSecurity"
+  SetShellVarContext all
+  Delete "$DESKTOP\Suporte São José.lnk"
+  Delete "$SMPROGRAMS\Suporte São José.lnk"
+  SetShellVarContext current
   Delete "$INSTDIR\sjcyber-bandeja.exe"
   Delete "$INSTDIR\estado.json"
   Delete "$INSTDIR\sjcyber.exe"

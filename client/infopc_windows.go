@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -59,14 +60,22 @@ var (
 	infoAberta     uintptr
 	infoRegistrada bool
 	infoTexto      string
+	infoYSenha     int32
 	infoObjetos    []uintptr
 	infoRotulos    map[uintptr]bool
 	infoBranco     uintptr
+	infoSenha      uintptr // texto ao lado de "Senha temporária"
+	infoGerar      uintptr
+	infoPedido     int // janela fechada e aberta de novo não recebe resposta antiga
+	respostas      = make(chan respostaSenhaLocal, 1)
+	pTrava         = user32.NewProc("EnableWindow")
+	pParaRelogio   = user32.NewProc("KillTimer")
 )
 
 const (
-	botaoWhats, botaoCopiar, botaoFechar = 101, 102, 2 // 2 é o código do Esc
-	larguraInfo                          = 480
+	botaoWhats, botaoCopiar, botaoSenha, botaoFechar = 101, 102, 103, 2 // 2 é o código do Esc
+	msgSenha                                         = 0x800A
+	larguraInfo                                      = 480
 )
 
 type ret struct{ e, t, d, b int32 }
@@ -94,7 +103,7 @@ func escala(n int32) int32 {
 	return n * d / 96
 }
 
-func dadosDoComputador() []linhaInfo {
+func dadosDoComputador() ([]linhaInfo, bool) {
 	nome, _ := os.Hostname()
 	l := []linhaInfo{{"Nome do computador", nome}, {"Usuário", os.Getenv("USERNAME")}, {"IP", ipPrincipal()}}
 	_, so := sistema()
@@ -113,7 +122,7 @@ func dadosDoComputador() []linhaInfo {
 	if b, err := os.ReadFile(caminhoEstado()); err == nil && json.Unmarshal(b, &e) == nil && e.Acesso != "" {
 		id = separarID(e.Acesso)
 	}
-	return append(l, linhaInfo{"ID do acesso remoto", id})
+	return append(l, linhaInfo{"ID do acesso remoto", id}), e.Acesso != ""
 }
 
 // Escolher a rota não envia nada pela rede.
@@ -274,19 +283,68 @@ func processarInfo(h uintptr, msg uint32, w uintptr, l unsafe.Pointer) uintptr {
 				t = "Tente de novo"
 			}
 			_, _, _ = pTextoJanela.Call(uintptr(l), uintptr(unsafe.Pointer(utf(t))))
+		case botaoSenha:
+			_, _, _ = pTrava.Call(infoGerar, 0)
+			_, _, _ = pTextoJanela.Call(infoGerar, uintptr(unsafe.Pointer(utf("Gerando..."))))
+			n := infoPedido
+			go func() {
+				r := pedirSenhaLocal()
+				select {
+				case <-respostas:
+				default:
+				}
+				respostas <- r
+				_, _, _ = pPostMessage.Call(h, msgSenha, uintptr(n), 0)
+			}()
 		case botaoFechar:
 			_, _, _ = pDestroi.Call(h)
 		}
+		return 0
+	case msgSenha:
+		if int(w) != infoPedido {
+			return 0
+		}
+		select {
+		case r := <-respostas:
+			mostrarSenha(h, r)
+		default:
+		}
+		return 0
+	case 0x113: // venceu
+		_, _, _ = pParaRelogio.Call(h, 7)
+		mostrarSenha(h, respostaSenhaLocal{Erro: "Vencida"})
 		return 0
 	case 0x2: // fechou
 		for _, o := range infoObjetos {
 			_, _, _ = pApagaObjeto.Call(o)
 		}
-		infoAberta, infoObjetos, infoRotulos, infoBranco = 0, nil, nil, 0
+		infoAberta, infoObjetos, infoRotulos, infoBranco, infoSenha, infoGerar = 0, nil, nil, 0, 0, 0
+		infoPedido++
 		return 0
 	}
 	r, _, _ := pDefWindowProc.Call(h, uintptr(msg), w, uintptr(l))
 	return r
+}
+
+// A senha só aparece aqui. Não entra no "Copiar tudo" nem na mensagem do WhatsApp.
+func mostrarSenha(h uintptr, r respostaSenhaLocal) {
+	t := r.Erro
+	if r.Senha != "" {
+		t = r.Senha[:4] + " " + r.Senha[4:] + "   até " + r.Ate.Local().Format("15:04")
+		_, _, _ = pSetTimer.Call(h, 7, uintptr(max(time.Until(r.Ate), time.Second).Milliseconds()), 0)
+		_, _, _ = pMostra.Call(infoGerar, 0)
+	} else {
+		_, _, _ = pTextoJanela.Call(infoGerar, uintptr(unsafe.Pointer(utf("Gerar senha"))))
+		_, _, _ = pTrava.Call(infoGerar, 1)
+		_, _, _ = pMostra.Call(infoGerar, 5)
+	}
+	l := escala(larguraInfo - 44 - 156)
+	x := escala(22 + 156)
+	if r.Senha == "" {
+		x, l = x+escala(124), l-escala(124)
+	}
+	_, _, _ = user32.NewProc("MoveWindow").Call(infoSenha, uintptr(x), uintptr(infoYSenha), uintptr(l), uintptr(escala(22)), 1)
+	_, _, _ = pTextoJanela.Call(infoSenha, uintptr(unsafe.Pointer(utf(t))))
 }
 
 // ehDaInfo faz Tab, Enter e Esc funcionarem na janela.
@@ -298,7 +356,7 @@ func ehDaInfo(m *mensagem) bool {
 	return r != 0
 }
 
-func mostrarInfo(linhas []linhaInfo) error {
+func mostrarInfo(linhas []linhaInfo, comSenha bool) error {
 	if infoAberta != 0 {
 		// Abre de novo para mostrar os dados do momento.
 		_, _, _ = pDestroi.Call(infoAberta)
@@ -329,7 +387,11 @@ func mostrarInfo(linhas []linhaInfo) error {
 	}
 	const linha = 26
 	yLinhas := escala(18) + altLogo + escala(44)
+	infoYSenha = yLinhas + int32(len(linhas))*escala(linha) + escala(4)
 	yBotoes := yLinhas + int32(len(linhas))*escala(linha) + escala(16)
+	if comSenha {
+		yBotoes += escala(36)
+	}
 	r := ret{0, 0, escala(larguraInfo), yBotoes + escala(38) + escala(20)}
 	const estilo, extra = 0x00C80000, 0x00010000 // título com botão de fechar; navegação por Tab
 	_, _, _ = pAjustaJanela.Call(uintptr(unsafe.Pointer(&r)), estilo, 0, extra)
@@ -357,9 +419,14 @@ func mostrarInfo(linhas []linhaInfo) error {
 		infoRotulos[filho("STATIC", v.nome, 0x80, m, y, escala(150), escala(22), 0, normal)] = true
 		filho("STATIC", v.valor, 0x80|0x4000, m+escala(156), y, escala(larguraInfo-44-156), escala(22), 0, forte)
 	}
-	whats := filho("BUTTON", "Chamar no WhatsApp", 0x1000B, m, yBotoes, escala(196), escala(38), botaoWhats, forte)
-	filho("BUTTON", "Copiar tudo", 0x1000B, m+escala(206), yBotoes, escala(126), escala(38), botaoCopiar, normal)
-	filho("BUTTON", "Fechar", 0x1000B, m+escala(342), yBotoes, escala(94), escala(38), botaoFechar, normal)
+	if comSenha {
+		infoRotulos[filho("STATIC", "Senha temporária", 0x80, m, infoYSenha, escala(150), escala(22), 0, normal)] = true
+		infoSenha = filho("STATIC", "Vale 10 minutos", 0x80, m+escala(156+124), infoYSenha, escala(larguraInfo-44-156-124), escala(22), 0, forte)
+		infoGerar = filho("BUTTON", "Gerar senha", 0x1000B, m+escala(156), infoYSenha-escala(5), escala(112), escala(30), botaoSenha, normal)
+	}
+	whats := filho("BUTTON", "Solicitar suporte via WhatsApp", 0x1000B, m, yBotoes, escala(242), escala(38), botaoWhats, forte)
+	filho("BUTTON", "Copiar tudo", 0x1000B, m+escala(250), yBotoes, escala(98), escala(38), botaoCopiar, normal)
+	filho("BUTTON", "Fechar", 0x1000B, m+escala(356), yBotoes, escala(80), escala(38), botaoFechar, normal)
 	_, _, _ = pMostra.Call(infoAberta, 5)
 	_, _, _ = pSetForeground.Call(infoAberta)
 	_, _, _ = pDaFoco.Call(whats)

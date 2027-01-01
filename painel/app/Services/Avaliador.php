@@ -10,6 +10,7 @@ use App\Models\Evento;
 use App\Models\Incidente;
 use App\Models\Maquina;
 use App\Models\Vizinho;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /** Transforma leituras em incidentes: abre com tolerância, resolve sozinho quando normaliza. */
@@ -338,6 +339,12 @@ class Avaliador
                 break;
             case 'ransomware':
                 $this->abrir($alvo, 'ransomware', 'critica', 'Sinal de ransomware: '.mb_substr((string) $ev->detalhe, 0, 150), 'seguranca');
+                break;
+            case 'acesso_local':
+                // Por dez minutos a senha fixa não vale: o próximo acesso pelo painel a envia de novo.
+                if ($maquina) {
+                    Cache::put("senha_local:$maquina", true, now()->addMinutes(12));
+                }
                 break;
             case 'ransomware_desligou':
                 $this->abrir($alvo, 'ransomware_off', 'critica', 'Computador desligado para parar a criptografia: '.mb_substr((string) $ev->detalhe, 0, 120), 'seguranca');

@@ -6,10 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 // Ícone ao lado do relógio: mostra se está conectado e como pedir suporte.
@@ -120,7 +122,7 @@ func mostrarMenu() {
 	item(3, 0, s)
 	item(0x800, 0, "")
 	item(0, 4, "Informações deste computador")
-	item(0, 1, "Pedir suporte pelo WhatsApp")
+	item(0, 1, "Solicitar suporte via WhatsApp")
 	item(0, 2, "O que é monitorado")
 	item(0, 3, "Licenças")
 	var p ponto
@@ -139,10 +141,57 @@ func mostrarMenu() {
 	case 3:
 		abrir(filepath.Join(pasta, "LICENCAS.txt"))
 	case 4:
-		if err := mostrarInfo(dadosDoComputador()); err != nil {
-			registrar("Janela de informações: %v", err)
-		}
+		abrirInfo()
 	}
+}
+
+const msgSuporte = 0x8002
+
+func abrirInfo() {
+	if err := mostrarInfo(dadosDoComputador()); err != nil {
+		registrar("Janela de informações: %v", err)
+	}
+}
+
+// Windows 11: a lista de ícones guarda quem fica sempre à vista. Nos outros, só o usuário escolhe.
+var chaveIcones = `Control Panel\NotifyIconSettings`
+
+// Uma vez só: se a pessoa esconder depois, a escolha dela vale.
+func fixarIcone() {
+	const nossa = `Software\SJCyberSecurity`
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, nossa, registry.QUERY_VALUE|registry.SET_VALUE)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+	if v, _, err := k.GetIntegerValue("IconeFixado"); err == nil && v == 1 {
+		return
+	}
+	if promoverIcone() {
+		_ = k.SetDWordValue("IconeFixado", 1)
+	}
+}
+
+func promoverIcone() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, chaveIcones, registry.ENUMERATE_SUB_KEYS)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	nomes, _ := k.ReadSubKeyNames(-1)
+	ok := false
+	for _, n := range nomes {
+		i, err := registry.OpenKey(registry.CURRENT_USER, chaveIcones+`\`+n, registry.QUERY_VALUE|registry.SET_VALUE)
+		if err != nil {
+			continue
+		}
+		c, _, _ := i.GetStringValue("ExecutablePath")
+		if strings.HasSuffix(strings.ToLower(c), `\sjcyber-bandeja.exe`) {
+			ok = i.SetDWordValue("IsPromoted", 1) == nil || ok
+		}
+		i.Close()
+	}
+	return ok
 }
 
 func processar(h uintptr, msg uint32, w, l uintptr) uintptr {
@@ -150,7 +199,15 @@ func processar(h uintptr, msg uint32, w, l uintptr) uintptr {
 	case msg == msgIcone && (l == 0x202 || l == 0x205):
 		mostrarMenu()
 		return 0
+	case msg == msgSuporte:
+		abrirInfo()
+		return 0
+	case msg == 0x113 && w == 2:
+		_, _, _ = pParaRelogio.Call(h, 2)
+		fixarIcone()
+		return 0
 	case msg == 0x113: // relógio
+		fixarIcone()
 		icone(1)
 		return 0
 	case msg == msgTarefasNovas && msgTarefasNovas != 0:
@@ -166,7 +223,16 @@ func bandeja() error {
 	runtime.LockOSThread()
 	nitidez()
 	nm, _ := windows.UTF16PtrFromString(`Local\SJCyberBandeja`)
+	suporte := len(os.Args) > 1 && os.Args[1] == "suporte"
 	if _, err := windows.CreateMutex(nil, false, nm); err == windows.ERROR_ALREADY_EXISTS {
+		if suporte {
+			// O ícone já está aberto: pede a ele para mostrar a janela.
+			c, _ := windows.UTF16PtrFromString("SJCyberBandeja")
+			if h, _, _ := user32.NewProc("FindWindowW").Call(uintptr(unsafe.Pointer(c)), 0); h != 0 {
+				_, _, _ = user32.NewProc("AllowSetForegroundWindow").Call(0xFFFFFFFF)
+				_, _, _ = pPostMessage.Call(h, msgSuporte, 0, 0)
+			}
+		}
 		return nil
 	}
 	tb, _ := windows.UTF16PtrFromString("TaskbarCreated")
@@ -186,6 +252,11 @@ func bandeja() error {
 	}
 	icone(0)
 	_, _, _ = pSetTimer.Call(janela, 1, 60000, 0)
+	// O Windows leva alguns segundos para registrar um ícone novo.
+	_, _, _ = pSetTimer.Call(janela, 2, 8000, 0)
+	if suporte {
+		abrirInfo()
+	}
 	var m mensagem
 	for {
 		r, _, _ := pGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)

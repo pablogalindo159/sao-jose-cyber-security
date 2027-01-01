@@ -71,7 +71,7 @@ func executarComando(c Comando, vigiados []string) Resultado {
 			err = reiniciarServico(n)
 		}
 	case "rustdesk_senha":
-		err = senhaRustDesk(c.Parametros["senha"])
+		err = senhaDoSuporte.doPainel(c.Parametros["senha"])
 	default:
 		err = errors.New("comando não permitido por esta versão do app")
 	}

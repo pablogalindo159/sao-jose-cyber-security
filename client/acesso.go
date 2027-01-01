@@ -75,10 +75,7 @@ func configurarRustDesk(c ConfRustDesk) bool {
 
 var reSenhaRemota = regexp.MustCompile(`^[A-Za-z0-9]{12,64}$`)
 
-func senhaRustDesk(s string) error {
-	if !reSenhaRemota.MatchString(s) {
-		return errors.New("senha inválida")
-	}
+func definirSenhaRemota(s string) error {
 	r, err := rustdesk("--password", s)
 	if err != nil {
 		return err
