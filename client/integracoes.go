@@ -42,6 +42,7 @@ type Dados struct {
 	Logs         []string      `json:"logs,omitempty"`
 	Suprimentos  []Suprimento  `json:"suprimentos,omitempty"`
 	HDOK         *bool         `json:"hd_ok,omitempty"`
+	Nobreak      *Nobreak      `json:"nobreak,omitempty"`
 	CertDias     *int          `json:"cert_dias,omitempty"`
 	CertErro     string        `json:"cert_erro,omitempty"`
 	Gateways     []Gateway     `json:"gateways,omitempty"`
@@ -461,6 +462,7 @@ func coletarSNMP(a Alvo) (*Dados, error) {
 			}
 		}
 	}
+	d.Nobreak, _ = nobreakSNMP(s)
 	return d, nil
 }
 

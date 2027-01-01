@@ -213,6 +213,9 @@ class Avaliador
                 $this->resolver($d, 'cert');
             }
         }
+        if (array_key_exists('nobreak', $x) || isset(($d->getOriginal('dados') ?? [])['nobreak'])) {
+            $this->nobreak($d, $x['nobreak'] ?? null);
+        }
         if (! empty($x['suprimentos'])) {
             $baixo = collect($x['suprimentos'])->filter(fn ($s) => ($s['pct'] ?? 100) <= 10);
             $baixo->isEmpty() ? $this->resolver($d, 'toner') : $this->abrir($d, 'toner', 'baixa', 'Suprimento acabando: '.mb_substr($baixo->pluck('nome')->join(', '), 0, 150));
@@ -501,6 +504,7 @@ class Avaliador
                 if ($antes >= 5) {
                     $this->abrir($alvo, 'inv:'.substr(sha1($ev->ip), 0, 10), 'critica', "Acesso de {$ev->ip} após $antes senhas erradas", 'seguranca');
                 }
+                $this->acessoRemoto($alvo, (string) $ev->usuario, $ev->ip, now(), $ev->detalhe ?: 'Acesso remoto');
                 break;
             case 'ransomware':
                 $this->abrir($alvo, 'ransomware', 'critica', 'Sinal de ransomware: '.mb_substr((string) $ev->detalhe, 0, 150), 'seguranca');
@@ -513,6 +517,12 @@ class Avaliador
                 break;
             case 'ransomware_desligou':
                 $this->abrir($alvo, 'ransomware_off', 'critica', 'Computador desligado para parar a criptografia: '.mb_substr((string) $ev->detalhe, 0, 120), 'seguranca');
+                break;
+            case 'energia_desligou':
+                $this->abrir($alvo, 'energia', 'critica', 'Desligado com segurança: '.mb_substr((string) $ev->detalhe, 0, 120));
+                break;
+            case 'energia_cancelou':
+                $this->resolver($alvo, 'energia');
                 break;
             case 'ameaca':
                 $this->abrir($alvo, 'am:'.substr(sha1((string) $ev->detalhe), 0, 10), 'critica', 'Ameaça encontrada: '.mb_substr((string) $ev->detalhe, 0, 120), 'seguranca');
@@ -529,6 +539,43 @@ class Avaliador
             case 'admin_adicionado':
                 $this->abrir($alvo, 'adm:'.$ev->id, 'alta', 'Novo administrador no computador', 'seguranca');
                 break;
+        }
+    }
+
+    /** Falta de energia e bateria ruim. Nulo: o nobreak não é mais lido. */
+    public function nobreak(Maquina|Dispositivo $x, ?array $n): void
+    {
+        if (! $n || ! $n['bateria']) {
+            $this->resolver($x, 'nobreak');
+        } else {
+            $pct = $n['pct'] ?? null;
+            $min = $n['minutos'] ?? null;
+            $grave = ! empty($n['fraca']) || ($pct !== null && $pct <= 30);
+            $this->abrir($x, 'nobreak', $grave ? 'critica' : 'alta', ($grave ? 'Nobreak quase sem bateria' : 'Faltou energia: nobreak na bateria').($pct !== null ? ", carga em $pct%" : '').($min !== null ? ", resta(m) $min min" : ''));
+        }
+        ! empty($n['trocar']) ? $this->abrir($x, 'nb_trocar', 'media', 'O nobreak pede troca da bateria') : $this->resolver($x, 'nb_trocar');
+    }
+
+    /** Alguém entrou de outro país, ou fora do horário combinado com o cliente. */
+    public function acessoRemoto(Maquina|Dispositivo|Cliente $alvo, string $usuario, ?string $ip, \DateTimeInterface $quando, string $por): void
+    {
+        $c = $alvo instanceof Cliente ? $alvo : $alvo->cliente;
+        $livres = array_map('mb_strtolower', $c->acesso_livres ?? []);
+        if (! $c->acesso_avisar || in_array(mb_strtolower($usuario), $livres, true) || ($ip && in_array(mb_strtolower($ip), $livres, true))) {
+            return;
+        }
+        $quando = \Illuminate\Support\Carbon::instance($quando)->setTimezone(config('app.timezone'));
+        $quem = ($usuario !== '' ? $usuario : 'usuário desconhecido').($ip ? " ($ip)" : '');
+        $k = substr(sha1(mb_strtolower($usuario).'|'.$ip), 0, 10);
+        $pais = app(Paises::class)->de($ip);
+        if ($pais && $pais !== 'BR') {
+            $this->abrir($alvo, "pais:$k", 'critica', "$por de outro país (".Paises::nome($pais)."): $quem", 'seguranca');
+        }
+        $h = $quando->format('H:i');
+        [$i, $f] = [$c->acesso_ini, $c->acesso_fim];
+        $dentro = $i <= $f ? $h >= $i && $h <= $f : $h >= $i || $h <= $f;
+        if (! $dentro || (! $c->acesso_fds && $quando->isWeekend())) {
+            $this->abrir($alvo, "hora:$k", $ip && Sonda::publico($ip) ? 'alta' : 'media', "$por fora do horário, às $h: $quem", 'seguranca');
         }
     }
 

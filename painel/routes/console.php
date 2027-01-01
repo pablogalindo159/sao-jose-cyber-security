@@ -143,6 +143,38 @@ Artisan::command('sj:atualizacoes', fn (App\Services\WinUpdate $w) => $w->confer
 
 Artisan::command('sj:copia-painel', fn (App\Services\CopiaPainel $c, Avaliador $a) => $c->conferir($a))->purpose('Confere o backup do próprio painel e a cópia fora da VPS');
 
+Artisan::command('sj:sites', fn (App\Services\Externo $x) => $this->info($x->sites().' site(s) conferido(s).'))->purpose('Abre os sites dos clientes');
+
+Artisan::command('sj:externo', function (App\Services\Externo $x, App\Services\Sonda $s) {
+    if (! $s->temInternet()) {
+        $this->error('O painel está sem internet.');
+
+        return 1;
+    }
+    foreach (App\Services\Externo::ativos(App\Models\Endereco::with('cliente', 'maquina'))->get() as $e) {
+        rescue(fn () => $x->portas($e));
+    }
+    foreach (App\Services\Externo::ativos(App\Models\Dominio::with('cliente'))->get() as $d) {
+        rescue(fn () => $x->dominio($d));
+        // Os registros limitam a quantidade de consultas.
+        sleep(app()->runningUnitTests() ? 0 : 2);
+    }
+})->purpose('Testa as portas por fora e confere domínios, certificados e e-mail');
+
+Artisan::command('sj:paises {--faltando}', function (App\Services\Paises $p) {
+    if ($this->option('faltando') && is_file(App\Services\Paises::arquivo())) {
+        return;
+    }
+    try {
+        $this->info($p->baixar().' faixas de IP.');
+    } catch (Throwable $e) {
+        Log::warning('Lista de países: '.$e->getMessage());
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+})->purpose('Baixa a lista de países dos IPs');
+
 Artisan::command('sj:mensalidades', function () {
     $ref = now()->format('Y-m');
     $n = 0;
@@ -262,6 +294,10 @@ Schedule::command('sj:protecao')->everyMinute()->withoutOverlapping(10);
 Schedule::command('sj:vulnerabilidades')->dailyAt('05:10');
 Schedule::command('sj:backups')->hourlyAt(7)->withoutOverlapping(30)->runInBackground();
 Schedule::command('sj:atualizacoes')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('sj:sites')->everyFiveMinutes()->withoutOverlapping(15)->runInBackground();
+Schedule::command('sj:externo')->dailyAt('05:40')->withoutOverlapping(180)->runInBackground();
+Schedule::command('sj:paises')->weeklyOn(1, '04:50')->runInBackground();
+Schedule::command('sj:paises --faltando')->everyThirtyMinutes()->withoutOverlapping(30)->runInBackground();
 Schedule::command('sj:copia-painel')->hourlyAt(40);
 Schedule::command('sj:copias')->dailyAt('02:30');
 Schedule::command('sj:relatorios')->monthlyOn(1, '08:00');

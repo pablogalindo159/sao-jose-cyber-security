@@ -37,6 +37,7 @@ type Ajustes struct {
 	Arquivos            *ConfArquivos `json:"arquivos"`
 	Copia               *RefCopia     `json:"copia"`
 	WinUpdate           *RefWU        `json:"win_update"`
+	Nobreak             *ConfNobreak  `json:"nobreak"`
 }
 
 // Só aceita HTTPS; HTTP fica restrito a testes na própria máquina ou rede local.

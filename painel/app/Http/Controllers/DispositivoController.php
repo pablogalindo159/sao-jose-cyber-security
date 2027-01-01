@@ -28,7 +28,7 @@ class DispositivoController extends Controller
 {
     /** Atalhos do menu => tipos listados */
     private const GRUPOS = [
-        'redes' => ['Redes', ['mikrotik', 'opnsense', 'pfsense', 'link', 'switch', 'wifi']],
+        'redes' => ['Redes', ['mikrotik', 'opnsense', 'pfsense', 'link', 'switch', 'wifi', 'nobreak']],
         'mikrotik' => ['MikroTik', ['mikrotik']],
         'firewall' => ['OPNsense e pfSense', ['opnsense', 'pfsense']],
         'vpn' => ['VPN', ['vpn']],

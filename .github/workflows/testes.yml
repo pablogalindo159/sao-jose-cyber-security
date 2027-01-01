@@ -22,6 +22,21 @@ jobs:
         with: {php-version: '8.3', extensions: 'intl, zip, gd, pdo_sqlite, sodium'}
       - working-directory: painel
         run: composer install --no-interaction --prefer-dist && cp .env.example .env && php artisan key:generate --force && php vendor/bin/phpunit
+      # Depende de serviços de fora: mostra o resultado, mas não reprova.
+      - name: Consultas reais na internet
+        working-directory: painel
+        continue-on-error: true
+        run: |
+          php artisan sj:paises
+          cat > /tmp/p.php <<'P'
+          $s = app(App\Services\Sonda::class); $p = app(App\Services\Paises::class); $x = app(App\Services\Externo::class);
+          foreach (['200.160.2.3', '8.8.8.8', '193.0.6.139', '1.1.1.1', '196.216.2.1'] as $i) echo "$i: ".$p->de($i)."\n";
+          foreach (['registro.br', 'informaticasaojose.com.br', 'google.com'] as $d) echo "$d vence: ".$s->vencimento($d)."\n";
+          foreach (['registro.br', 'www.google.com', 'expired.badssl.com', 'naoexiste.registro.br', 'cyber.infosaojose.com.br'] as $d) echo "$d: ".json_encode($s->site($d), JSON_UNESCAPED_UNICODE).' certificado '.$s->certificado($d)."\n";
+          foreach (['registro.br', 'google.com', 'informaticasaojose.com.br'] as $d) echo "$d: ".json_encode($x->email($d, null), JSON_UNESCAPED_UNICODE)."\n";
+          echo 'internet: '.json_encode($s->temInternet()).' portas do registro.br: '.json_encode($s->portas($s->ip('registro.br'), array_keys(config('externo.portas'))))."\n";
+          P
+          php artisan tinker --execute="$(cat /tmp/p.php)"
   app:
     name: App
     strategy: {fail-fast: false, matrix: {os: [ubuntu-latest, windows-latest]}}
@@ -32,6 +47,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: {go-version-file: client/go.mod, cache-dependency-path: client/go.sum}
+      - name: Desligamento do Linux marca e cancela
+        if: runner.os == 'Linux'
+        run: sudo shutdown -h +2 "teste" && sudo shutdown -c
       - run: go vet . && go test -v . 2>&1 | grep -E '^(---|===|ok|FAIL|panic|    |::notice)' ; exit ${PIPESTATUS[0]}
   roteador:
     name: Dois links num RouterOS ${{ matrix.versao }}

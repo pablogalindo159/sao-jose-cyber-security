@@ -55,10 +55,20 @@ class MaquinaController extends Controller
     public function salvar(Request $r, Maquina $maquina)
     {
         $d = $r->validate([
+            'nb_regra' => 'nullable|in:pct,minutos', 'nb_valor' => 'nullable|required_with:nb_regra|integer|between:1,240',
+            'nb_fonte' => ['nullable', Rule::exists('dispositivos', 'id')->where('cliente_id', $maquina->cliente_id)->where('tipo', 'nobreak')->where('integracao', 'snmp')],
             'apelido' => 'nullable|string|max:120', 'tipo' => 'required|in:estacao,servidor',
             'servicos_vigiados' => 'nullable|string|max:3000', 'pastas_protegidas' => ['nullable', 'string', 'max:5000'], 'vms_vigiadas' => 'nullable|array|max:200', 'vms_vigiadas.*' => 'string|max:200',
             'unidade_id' => ['nullable', Rule::exists('unidades', 'id')->where('cliente_id', $maquina->cliente_id)],
         ]);
+        if (($d['nb_regra'] ?? null) === 'pct' && $d['nb_valor'] > 90) {
+            return back()->withInput()->withErrors(['nb_valor' => 'Use até 90% de bateria.']);
+        }
+        // Desligar computador sozinho é decisão de administrador.
+        if ($r->user()->can('administrar')) {
+            $d['nobreak'] = empty($d['nb_regra']) ? null : [$d['nb_regra'] => (int) $d['nb_valor'], 'dispositivo_id' => isset($d['nb_fonte']) ? (int) $d['nb_fonte'] : null];
+        }
+        unset($d['nb_regra'], $d['nb_valor'], $d['nb_fonte']);
         $d['pastas_protegidas'] = collect(preg_split('/\R/', (string) ($d['pastas_protegidas'] ?? '')))->map(fn ($s) => rtrim(trim($s), '/\\'))->filter(fn ($s) => preg_match('#^([a-zA-Z]:\\\\[^<>"|?*]+|/[^\0]+)$#', $s))->unique()->take(40)->values()->all();
         $d['nunca_isolar'] = $r->boolean('nunca_isolar');
         $d['vms_vigiadas'] = array_values($d['vms_vigiadas'] ?? []);

@@ -22,6 +22,7 @@ class Dispositivo extends Model
         'site' => ['Site / certificado', 'globe', 'alta'],
         'camera' => ['Câmera IP', 'cam', 'baixa'],
         'impressora' => ['Impressora', 'print', 'baixa'],
+        'nobreak' => ['Nobreak', 'bolt', 'alta'],
         'outro' => ['Outro', 'server', 'media'],
     ];
 
@@ -41,7 +42,7 @@ class Dispositivo extends Model
         'routeros' => ['MikroTik (API do RouterOS)', ['mikrotik']],
         'opnsense' => ['OPNsense (API)', ['opnsense']],
         'pfsense' => ['pfSense (chave só de leitura)', ['pfsense']],
-        'snmp' => ['SNMP v2c', ['mikrotik', 'opnsense', 'pfsense', 'switch', 'wifi', 'impressora', 'link', 'outro']],
+        'snmp' => ['SNMP v2c', ['mikrotik', 'opnsense', 'pfsense', 'switch', 'wifi', 'impressora', 'link', 'nobreak', 'outro']],
         'dahua' => ['Intelbras / Dahua', ['cftv', 'camera']],
         'hikvision' => ['Hikvision', ['cftv', 'camera']],
         'site' => ['Site e certificado', ['site']],

@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")"
 SERV="${1:-}"
-V=1.15.0
+V=1.16.0
 D=../painel/instaladores
 mkdir -p saida "$D"
 PUB=$(go run ./ferramentas/assinar)

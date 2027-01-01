@@ -9,7 +9,7 @@ class Evento extends Model
 {
     public const TIPOS = [
         'link' => 'Link de internet',
-        'desligou' => 'Desligou sem aviso', 'tela_azul' => 'Tela azul',
+        'desligou' => 'Desligou sem aviso', 'energia_desligou' => 'Desligado pelo nobreak', 'energia_cancelou' => 'Energia voltou a tempo', 'tela_azul' => 'Tela azul',
         'login_falha' => 'Senha errada', 'login_ok' => 'Acesso remoto', 'usuario_criado' => 'Usuário criado', 'admin_adicionado' => 'Novo administrador',
         'log_apagado' => 'Registro de segurança apagado', 'servico_instalado' => 'Serviço instalado', 'ameaca' => 'Ameaça encontrada', 'ransomware' => 'Sinal de ransomware', 'acesso_local' => 'Senha temporária gerada', 'ransomware_desligou' => 'Desligado para parar a criptografia', 'wazuh' => 'Wazuh', 'varredura' => 'Varredura de portas', 'bloqueio' => 'Bloqueio do firewall', 'config_alterada' => 'Configuração alterada', 'programa_novo' => 'Programa instalado', 'programa_removido' => 'Programa removido', 'hardware' => 'Peça alterada', 'dispositivo_novo' => 'Dispositivo novo na rede',
     ];

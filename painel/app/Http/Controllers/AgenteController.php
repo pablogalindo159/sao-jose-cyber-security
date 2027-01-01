@@ -78,6 +78,7 @@ class AgenteController extends Controller
             'win_update' => 'nullable|array', 'win_update.id' => 'required_with:win_update|integer', 'win_update.fase' => 'required_with:win_update|in:buscando,instalando,reiniciando,pronto,erro', 'win_update.feitas' => 'nullable|integer|min:0', 'win_update.total' => 'nullable|integer|min:0', 'win_update.falta' => 'nullable|boolean', 'win_update.reiniciou' => 'nullable|boolean', 'win_update.erro' => 'nullable|string|max:300',
             'win_update.itens' => 'nullable|array|max:200', 'win_update.itens.*.titulo' => 'required|string|max:200', 'win_update.itens.*.ok' => 'required|boolean', 'win_update.itens.*.codigo' => 'nullable|string|max:20',
             'queda' => 'nullable|array', 'queda.codigo' => ['nullable', 'regex:/^0x[0-9A-F]{8,16}$/'], 'queda.botao' => 'nullable|boolean', 'queda.em' => 'required_with:queda|integer', 'queda.aprox' => 'nullable|boolean',
+            'nobreak' => 'nullable|array', 'nobreak.bateria' => 'required_with:nobreak|boolean', 'nobreak.pct' => 'nullable|integer|between:0,100', 'nobreak.minutos' => 'nullable|integer|min:0', 'nobreak.carga' => 'nullable|integer|between:0,1000', 'nobreak.fraca' => 'nullable|boolean', 'nobreak.trocar' => 'nullable|boolean',
             'copia' => 'nullable|array', 'copia.arquivo' => ['nullable', 'regex:'.CopiaPainel::NOME], 'copia.pasta' => 'nullable|string|max:300', 'copia.erro' => 'nullable|string|max:300',
             'discos' => 'required|array|max:32',
             'discos.*.nome' => 'required|string|max:100',
@@ -89,7 +90,7 @@ class AgenteController extends Controller
             'verificacoes.*.ms' => 'nullable|integer|between:0,60000', 'verificacoes.*.perda' => 'nullable|integer|between:0,100',
             'detalhes' => 'nullable|array|max:500', 'detalhes.*.id' => 'required|integer', 'detalhes.*.erro' => 'nullable|string|max:250',
             'detalhes.*.cert' => ['nullable', 'regex:/^[a-fA-F0-9]{64}$/'], 'detalhes.*.dados' => 'nullable|array',
-            'eventos' => 'nullable|array|max:200', 'eventos.*.tipo' => ['required', Rule::in(['login_falha', 'login_ok', 'usuario_criado', 'admin_adicionado', 'log_apagado', 'servico_instalado', 'ameaca', 'varredura', 'bloqueio', 'ransomware', 'ransomware_desligou', 'acesso_local'])],
+            'eventos' => 'nullable|array|max:200', 'eventos.*.tipo' => ['required', Rule::in(['login_falha', 'login_ok', 'usuario_criado', 'admin_adicionado', 'log_apagado', 'servico_instalado', 'ameaca', 'varredura', 'bloqueio', 'ransomware', 'ransomware_desligou', 'acesso_local', 'energia_desligou', 'energia_cancelou'])],
             'eventos.*.usuario' => 'nullable|string|max:100', 'eventos.*.ip' => 'nullable|string|max:45', 'eventos.*.detalhe' => 'nullable|string|max:250',
             'eventos.*.quantidade' => 'required|integer|between:1,1000000', 'eventos.*.dispositivo' => 'nullable|integer',
             'vizinhos' => 'nullable|array|max:1000', 'vizinhos.*.ip' => 'required|ip', 'vizinhos.*.mac' => ['required', 'regex:/^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/'],
@@ -136,6 +137,14 @@ class AgenteController extends Controller
             if ($m->pastas_registradas && isset($d['arquivos'])) {
                 $m->arquivos_estado = $d['arquivos'];
             }
+            if (isset($d['nobreak'])) {
+                $m->fill(['nobreak_estado' => $d['nobreak'], 'nobreak_em' => now()]);
+                $avaliador->nobreak($m, $d['nobreak']);
+            } elseif ($m->nobreak_estado) {
+                // Cabo retirado: o que valia antes não vale mais.
+                $m->nobreak_estado = null;
+                $avaliador->nobreak($m, null);
+            }
             $avaliador->arquivos($m);
             $versoes->recusa($m, $d['recusada'] ?? null, $d['versao_app'], $avaliador);
             $m->fill([
@@ -172,8 +181,23 @@ class AgenteController extends Controller
             'rustdesk' => Ajuste::ler('rd_host') ? ['host' => Ajuste::ler('rd_host'), 'key' => Ajuste::ler('rd_key')] : null,
             'atualizacao' => $versoes->para($m, $d['versao_app']),
             'copia' => $seguro ? $copia->para($m) : null,
+            'nobreak' => $this->nobreak($m, $seguro),
             'win_update' => $seguro ? $wu->para($m, $d['versao_app']) : null,
         ]);
+    }
+
+    /** Regra de desligamento. Sem o nobreak da rede ao alcance, a regra não é entregue: o app não pode usar o nobreak errado. */
+    private function nobreak(Maquina $m, bool $seguro): ?array
+    {
+        if (! $n = $m->nobreak) {
+            return null;
+        }
+        $d = ! empty($n['dispositivo_id']) ? Dispositivo::where('cliente_id', $m->cliente_id)->where('integracao', 'snmp')->find($n['dispositivo_id']) : null;
+        if (! empty($n['dispositivo_id']) && (! $d || ! $seguro)) {
+            return null;
+        }
+
+        return ['pct' => (int) ($n['pct'] ?? 0), 'minutos' => (int) ($n['minutos'] ?? 0), 'alvo' => $d ? $this->alvo($d, true) : null];
     }
 
     private function alvo(Dispositivo $x, bool $seguro): array

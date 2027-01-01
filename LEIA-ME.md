@@ -193,6 +193,35 @@ Precisa do app 1.15. Na página do MikroTik, OPNsense ou pfSense aparecem os lin
 - Não é montado se o roteador já tiver marcação própria de conexões, regras de rota ou divisão entre links.
 - IPv6 não é desviado.
 
+## Internet e sites (visto de fora)
+
+Menu **Internet e sites**. Filtre o cliente e cadastre o endereço e o domínio. As consultas saem da VPS.
+
+- **Portas:** testa todo dia, às 5h40, as portas TCP mais perigosas (Área de Trabalho Remota, banco de dados, câmera, MikroTik e outras). Porta aberta vira alerta de segurança. Se for necessária, clique em **É de propósito**.
+- **Endereço:** IP fixo, DDNS ou "o IP que este computador estiver usando". Não escolha notebook. Em link com CGNAT o resultado é do provedor.
+- **Só com autorização:** exige a data de autorização do cliente.
+- **Limites:** não testa UDP nem portas fora da lista, e não procura falha no programa que responde.
+- **Site:** aberto a cada 5 minutos; avisa na segunda falha seguida.
+- **Vencimentos:** certificado avisa com 15 dias; domínio, com 30. Nem todo registro informa o vencimento.
+- **E-mail:** confere SPF, DKIM e DMARC e mostra o que falta. Nada é alterado: o ajuste é no DNS do cliente. SPF errado faz e-mail bom cair no spam; comece o DMARC com `p=none`.
+
+## Acesso fora do padrão
+
+Em **Clientes > Editar**: horário normal, fim de semana e quem não gera aviso. Vale para Área de Trabalho Remota, SSH e VPN.
+
+- **Outro país:** alerta crítico. O país é o do registro do IP nas listas públicas da internet; provedor de nuvem e VPN particular podem enganar. IPv6 não é conferido.
+- **Fora do horário:** alto se vier da internet, médio se for de dentro da rede. Já vem ligado, das 6h às 22h, com fim de semana liberado.
+- **Demora:** o app lê os registros a cada 5 minutos em servidor e 15 em computador.
+
+## Nobreak
+
+- **Na rede (SNMP):** cadastre o dispositivo do tipo **Nobreak** com a integração SNMP. Lê o padrão dos nobreaks (RFC 1628) e o da APC.
+- **Por USB no Windows:** só os que o Windows reconhece como bateria. Muitos nacionais usam programa próprio e não aparecem; nesse caso a tela da máquina avisa. No Linux, usa o NUT já configurado.
+- **Alertas:** falta de energia, bateria até 30% e pedido de troca da bateria.
+- **Desligar com segurança:** em **Ajustes da máquina** (só administrador), por % da bateria ou minutos sem energia. Aviso na tela e 2 minutos de espera; se a energia voltar, cancela. A decisão é do app, sem depender da internet. Depois de reiniciar sem internet, a regra só volta quando ele falar com o painel.
+- **Switch no nobreak:** com nobreak de rede, ligue o switch nele também.
+- **Ligar de novo:** ative na BIOS a opção de ligar quando a energia voltar.
+
 ## Módulos opcionais
 
 | Módulo | Como ligar | Onde abre |

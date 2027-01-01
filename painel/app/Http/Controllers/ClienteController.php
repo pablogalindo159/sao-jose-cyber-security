@@ -63,9 +63,15 @@ class ClienteController extends Controller
             'nome' => 'required|string|max:150', 'documento' => 'nullable|string|max:20', 'telefone' => 'nullable|string|max:30',
             'email' => 'nullable|email|max:150', 'autorizado_em' => 'nullable|date|before_or_equal:today', 'observacoes' => 'nullable|string|max:5000',
             'relatorio_email' => 'nullable|email|max:200',
+            'acesso_ini' => 'sometimes|required|date_format:H:i', 'acesso_fim' => 'sometimes|required|date_format:H:i', 'acesso_livres' => 'nullable|string|max:3000',
             'codigo_externo' => ['nullable', 'string', 'max:50', Rule::unique('clientes')->ignore($cliente->id)],
         ]);
         $novo = ! $cliente->exists;
+        unset($d['acesso_livres']);
+        if ($r->has('acesso_ini')) {
+            $d['acesso_livres'] = collect(preg_split('/\R/', (string) $r->input('acesso_livres')))->map(fn ($s) => mb_substr(trim($s), 0, 100))->filter()->unique()->take(100)->values()->all();
+            $d += ['acesso_avisar' => $r->boolean('acesso_avisar'), 'acesso_fds' => $r->boolean('acesso_fds')];
+        }
         $cliente->fill($d + ['ativo' => $novo || $r->boolean('ativo')])->save();
         Auditoria::registrar($novo ? 'Cliente criado' : 'Cliente alterado', $cliente->nome, ['campos' => array_keys($novo ? $d : $cliente->getChanges())]);
 

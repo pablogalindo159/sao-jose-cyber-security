@@ -25,6 +25,10 @@ class AcessosVpn
                 $abertas->forget($s->id);
             } else {
                 DB::table('vpn_sessoes')->insert($c + $v + ['dispositivo_id' => $d->id, 'tipo' => mb_substr((string) ($u['tipo'] ?? 'OpenVPN'), 0, 12), 'inicio' => now()->setTimestamp($ini)]);
+                // Conexão antiga, vista só agora (primeira leitura), não é novidade.
+                if ($ini > now()->subHour()->timestamp) {
+                    app(Avaliador::class)->acessoRemoto($d, $c['usuario'], $c['ip'], now()->setTimestamp($ini), 'VPN');
+                }
             }
         }
         // Saiu entre uma leitura e outra: vale a última vez em que foi visto.

@@ -106,6 +106,14 @@ Teste nas suas lojas antes de instalar em cliente. Anote o que não bater e o te
 - [ ] "Copiar agora" guardou a cópia e a análise mostrou a nota
 - [ ] OPNsense e MikroTik: usuários da VPN aparecem
 
+## 6.8 Internet, acessos e nobreak
+- [ ] Adicionou o IP da loja: as portas abertas batem com as regras do roteador
+- [ ] Domínio da loja: site no ar, vencimentos e e-mail conferem
+- [ ] Entrou na Área de Trabalho Remota fora do horário definido e o alerta chegou
+- [ ] Nobreak aparece na tela, com a carga igual à do visor
+- [ ] Em um PC de teste, regra de 1 minuto: tirou da tomada, o aviso apareceu; devolveu a energia e o desligamento foi cancelado
+- [ ] Repetiu sem devolver: desligou sozinho, e ao ligar o aviso apareceu no painel
+
 ## 7. Atendimento
 - [ ] Abriu chamado, registrou tempo e anexo, resolveu
 - [ ] Acesso remoto: conectou, encerrou, lançou o tempo; a senha antiga não funciona mais

@@ -7,11 +7,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Cliente extends Model
 {
-    protected $fillable = ['nome', 'documento', 'telefone', 'email', 'codigo_externo', 'autorizado_em', 'observacoes', 'ativo', 'relatorio_email'];
+    protected $fillable = ['nome', 'documento', 'telefone', 'email', 'codigo_externo', 'autorizado_em', 'observacoes', 'ativo', 'relatorio_email', 'acesso_avisar', 'acesso_ini', 'acesso_fim', 'acesso_fds', 'acesso_livres'];
+
+    protected $attributes = ['acesso_avisar' => true, 'acesso_ini' => '06:00', 'acesso_fim' => '22:00', 'acesso_fds' => true];
 
     protected function casts(): array
     {
-        return ['rede_desde' => 'datetime', 'autorizado_em' => 'date', 'protecao' => 'array', 'dns_aviso_em' => 'date', 'ativo' => 'boolean'];
+        return ['rede_desde' => 'datetime', 'autorizado_em' => 'date', 'protecao' => 'array', 'dns_aviso_em' => 'date', 'ativo' => 'boolean', 'acesso_avisar' => 'boolean', 'acesso_fds' => 'boolean', 'acesso_livres' => 'array'];
     }
 
     public function unidades(): HasMany

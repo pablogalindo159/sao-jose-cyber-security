@@ -12,6 +12,7 @@
 @if(!empty($x['ligado_ha']))<dt>Ligado há</dt><dd>{{ intdiv($x['ligado_ha'],86400) }} d {{ intdiv($x['ligado_ha']%86400,3600) }} h</dd>@endif
 @if(isset($x['hd_ok']))<dt>HD</dt><dd><span class="tag {{ $x['hd_ok']?'online':'offline' }}">{{ $x['hd_ok']?'Normal':'Com problema' }}</span></dd>@endif
 @if(isset($x['cert_dias']))<dt>Certificado</dt><dd>vence em {{ $x['cert_dias'] }} dias @if(!empty($x['cert_erro']))<div class="t-ruim peq">{{ $x['cert_erro'] }}</div>@endif</dd>@endif
+@if(!empty($x['nobreak']))<dt>Nobreak</dt><dd>@include('partes.nobreak',['n'=>$x['nobreak']])</dd>@elseif($d->tipo==='nobreak' && $d->integracao && $d->dados_em && !$d->erro_integracao)<dt>Nobreak</dt><dd class="t-ruim peq">O equipamento respondeu, mas não informa bateria por SNMP.</dd>@endif
 @foreach($x['suprimentos'] ?? [] as $s)<dt>{{ $s['nome'] }}</dt><dd>{{ $s['pct'] }}%<div class="barra"><i style="width:{{ $s['pct'] }}%"></i></div></dd>@endforeach
 @if($d->dados_em)<dt>Leitura detalhada</dt><dd>{{ $d->dados_em->format('d/m H:i') }}</dd>@endif</dl></section>
 <section class="cx"><h2>Ações</h2>

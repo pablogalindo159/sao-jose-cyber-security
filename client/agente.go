@@ -46,6 +46,7 @@ type Status struct {
 	Copia       *EstadoCopia    `json:"copia,omitempty"`
 	WinUpdate   *EstadoWU       `json:"win_update,omitempty"`
 	Queda       *Queda          `json:"queda,omitempty"`
+	Nobreak     *Nobreak        `json:"nobreak,omitempty"`
 	Recusada    string          `json:"recusada,omitempty"` // versão do app que não funcionou aqui
 }
 
@@ -177,6 +178,8 @@ func rodar(ctx context.Context) error {
 	var copia guardaCopia
 	wu := novoAtualizadorWU(exe)
 	quedas := novoVigiaQuedas(exe)
+	energia := novoVigiaNobreak()
+	go energia.rodar(ctx)
 	var alvos []Alvo
 	var servicos []string
 	for {
@@ -201,6 +204,8 @@ func rodar(ctx context.Context) error {
 			pendentes = append(pendentes, l.Eventos...)
 		}
 		pendentes = append(pendentes, senhaDoSuporte.tirarEventos()...)
+		pendentes = append(pendentes, energia.tirarEventos()...)
+		s.Nobreak = energia.situacao()
 		s.Servicos = estadoServicos(servicos)
 		s.Testes = verificar(alvos)
 		var ev []Evento
@@ -248,6 +253,8 @@ func rodar(ctx context.Context) error {
 			}
 		default:
 			// Sem conexão, segue com as últimas listas recebidas.
+			energia.entregue(pendentes)
+			energia.ajustar(aj.Nobreak)
 			alvos, servicos, pendentes = aj.Alvos, aj.Servicos, nil
 			if comViz {
 				ultViz = time.Now()
