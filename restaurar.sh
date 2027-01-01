@@ -12,7 +12,7 @@ gpg --homedir "$G" --batch --quiet --pinentry-mode loopback --passphrase-file .s
 echo "Isto troca TODOS os dados atuais do painel pelos de $(basename "$A")."
 if [ "${2:-}" != "--sim" ]; then printf 'Digite RESTAURAR para continuar: '; read -r R; [ "$R" = RESTAURAR ] || para "cancelado."; fi
 # Sem a chave original, senhas de equipamentos e 2FA não abrem.
-K=$(grep '^APP_KEY=' "$T/env"); { grep -v '^APP_KEY=' .env; echo "$K"; } > .env.novo && mv .env.novo .env
+K=$(grep '^APP_KEY=' "$T/env"); { grep -v '^APP_KEY=' .env; echo "$K"; } > .env.novo; cat .env.novo > .env; rm -f .env.novo
 docker compose stop web tarefas
 docker compose exec -T banco psql -q -U sjcyber -d postgres -c 'DROP DATABASE sjcyber WITH (FORCE)' -c 'CREATE DATABASE sjcyber'
 docker compose exec -T banco pg_restore -U sjcyber -d sjcyber --no-owner < "$T/sjcyber.dump"
