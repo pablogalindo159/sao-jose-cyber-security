@@ -12,6 +12,7 @@ type EstadoPublico struct {
 	Cliente string    `json:"cliente"`
 	Contato time.Time `json:"contato"`
 	Versao  string    `json:"versao"`
+	Acesso  string    `json:"acesso,omitempty"` // ID do acesso remoto; a senha nunca passa por aqui
 }
 
 func caminhoEstado() string {
@@ -22,10 +23,10 @@ func caminhoEstado() string {
 	return filepath.Join(filepath.Dir(e), "estado.json")
 }
 
-func gravarEstado(cliente string) {
+func gravarEstado(cliente, acesso string) {
 	if plataforma != "windows" {
 		return
 	}
-	b, _ := json.Marshal(EstadoPublico{cliente, time.Now(), versao})
+	b, _ := json.Marshal(EstadoPublico{cliente, time.Now(), versao, acesso})
 	_ = os.WriteFile(caminhoEstado(), b, 0o644)
 }

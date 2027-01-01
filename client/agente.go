@@ -152,6 +152,7 @@ func rodar(ctx context.Context) error {
 	var ultInv, ultLento, ultViz, ultReg, ultFraco time.Time
 	var pendentes []Evento
 	var confRD ConfRustDesk
+	var acesso string
 	desde := time.Now()
 	antes := temposCPU()
 	if !espera(ctx, 3*time.Second) {
@@ -175,6 +176,9 @@ func rodar(ctx context.Context) error {
 			desde, ultLento = ini, ini
 			s.Seguranca, s.Temperatura, s.VMs = l.Seguranca, l.Temperatura, l.VMs
 			s.RustDesk = idRustDesk()
+			if s.RustDesk != "" {
+				acesso = s.RustDesk
+			}
 			pendentes = append(pendentes, l.Eventos...)
 		}
 		s.Servicos = estadoServicos(servicos)
@@ -221,7 +225,7 @@ func rodar(ctx context.Context) error {
 				registrar("Conexão restabelecida")
 			}
 			falhas = 0
-			gravarEstado(c.Cliente)
+			gravarEstado(c.Cliente, acesso)
 			sdns.repassar.Store(false)
 			sdns.ajustar(c, aj.DNS)
 			prot.ajustar(aj.Protecao, s.Protecao)

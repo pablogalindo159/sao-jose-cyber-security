@@ -27,12 +27,12 @@ jobs:
     strategy: {fail-fast: false, matrix: {os: [ubuntu-latest, windows-latest]}}
     runs-on: ${{ matrix.os }}
     defaults: {run: {working-directory: client, shell: bash}}
-    env: {SJ_WINDOWS_REAL: '1'}
+    env: {SJ_WINDOWS_REAL: '1', SJ_FOTO: '1'}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: {go-version-file: client/go.mod, cache-dependency-path: client/go.sum}
-      - run: go vet . && go test -v . 2>&1 | grep -E '^(---|===|ok|FAIL|panic|    )' ; exit ${PIPESTATUS[0]}
+      - run: go vet . && go test -v . 2>&1 | grep -E '^(---|===|ok|FAIL|panic|    |::notice)' ; exit ${PIPESTATUS[0]}
   servidor:
     name: Instalação com Docker
     runs-on: ubuntu-latest

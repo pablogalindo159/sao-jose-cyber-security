@@ -119,6 +119,7 @@ func mostrarMenu() {
 	item(3, 0, fmt.Sprintf("%s %s", nomeProduto, versao))
 	item(3, 0, s)
 	item(0x800, 0, "")
+	item(0, 4, "Informações deste computador")
 	item(0, 1, "Pedir suporte pelo WhatsApp")
 	item(0, 2, "O que é monitorado")
 	item(0, 3, "Licenças")
@@ -132,11 +133,15 @@ func mostrarMenu() {
 	pasta := filepath.Dir(e)
 	switch r {
 	case 1:
-		abrir("https://wa.me/554132830558")
+		abrir(linkWhatsApp(""))
 	case 2:
 		abrir(filepath.Join(pasta, "AVISO.txt"))
 	case 3:
 		abrir(filepath.Join(pasta, "LICENCAS.txt"))
+	case 4:
+		if err := mostrarInfo(dadosDoComputador()); err != nil {
+			registrar("Janela de informações: %v", err)
+		}
 	}
 }
 
@@ -159,6 +164,7 @@ func processar(h uintptr, msg uint32, w, l uintptr) uintptr {
 
 func bandeja() error {
 	runtime.LockOSThread()
+	nitidez()
 	nm, _ := windows.UTF16PtrFromString(`Local\SJCyberBandeja`)
 	if _, err := windows.CreateMutex(nil, false, nm); err == windows.ERROR_ALREADY_EXISTS {
 		return nil
@@ -186,6 +192,9 @@ func bandeja() error {
 		if int32(r) <= 0 {
 			icone(2)
 			return nil
+		}
+		if ehDaInfo(&m) {
+			continue
 		}
 		_, _, _ = pTranslate.Call(uintptr(unsafe.Pointer(&m)))
 		_, _, _ = pDispatch.Call(uintptr(unsafe.Pointer(&m)))
