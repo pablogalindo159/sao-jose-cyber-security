@@ -35,14 +35,14 @@ class LeituraDireta
         if ($d->tipo !== 'mikrotik') {
             return "curl -fsS -H \"Authorization: Bearer $token\" $u | sh";
         }
-        $pega = fn ($c) => "/tool fetch url=\"$u\" http-header-field=\"Authorization: Bearer $token\" dst-path=sjcyber.rsc$c; :delay 1s; /import file-name=sjcyber.rsc; /file remove sjcyber.rsc";
+        $pega = fn ($c) => "/tool fetch url=\"$u\" http-header-field=\"Authorization: Bearer $token\" dst-path=sjcyber.rsc$c; :delay 1s; /import file-name=sjcyber.rsc; :do {/file remove sjcyber.rsc} on-error={}";
         if (! str_starts_with($u, 'https://')) {
             return $pega('');
         }
         // O roteador precisa confiar no certificado do painel. A raiz é pública, e só fica se a digital for a certa.
         $f = config('direto.raiz_digital');
 
-        return ":if ([:len [/certificate find where fingerprint=\"$f\"]] = 0) do={/tool fetch url=\"".config('direto.raiz_url')."\" dst-path=sjraiz.pem; :delay 1s; /certificate import file-name=sjraiz.pem passphrase=\"\"; /file remove sjraiz.pem; :if ([:len [/certificate find where fingerprint=\"$f\"]] = 0) do={/certificate remove [find where name~\"sjraiz\"]; :error \"certificado raiz errado\"}}; ".$pega(' check-certificate=yes-without-crl');
+        return ":if ([:len [/certificate find where fingerprint=\"$f\"]] = 0) do={/tool fetch url=\"".config('direto.raiz_url')."\" dst-path=sjraiz.pem; :delay 1s; /certificate import file-name=sjraiz.pem passphrase=\"\"; :do {/file remove sjraiz.pem} on-error={}; :if ([:len [/certificate find where fingerprint=\"$f\"]] = 0) do={/certificate remove [find where name~\"sjraiz\"]; :error \"certificado raiz errado\"}}; ".$pega(' check-certificate=yes-without-crl');
     }
 
     public static function instalador(Dispositivo $d, string $token): string
