@@ -226,6 +226,7 @@ func coletarRouterOS(a Alvo) (*Dados, string, []Evento, error) {
 		}
 	}
 	vpnRouterOS(m, ifs, d)
+	lerLinksROS(m, d)
 	var ev []Evento
 	if l, err := m.executar("/log/print", "=.proplist=.id,time,topics,message"); err == nil {
 		visto := estado.ultimoLog(a.ID)

@@ -50,6 +50,9 @@ type Dados struct {
 	OvpnUsuarios []OvpnUsuario `json:"ovpn_usuarios,omitempty"`
 	// Falso quando não deu para ler: o painel não encerra as conexões abertas.
 	OvpnLido bool `json:"ovpn_lido,omitempty"`
+	// Nulo quando não deu para ler.
+	Links  []Link  `json:"links,omitempty"`
+	Desvio *Desvio `json:"desvio,omitempty"`
 }
 
 type Interface struct {
@@ -375,6 +378,7 @@ func coletarOPNsense(a Alvo) (*Dados, string, []Evento, error) {
 		}
 	}
 	vpnOPNsense(o, d)
+	lerLinksOPN(o, d)
 	var lg []map[string]any
 	if o.ler("GET", "/api/diagnostics/firewall/log?limit=200", "", &lg) == nil {
 		for _, l := range lg {

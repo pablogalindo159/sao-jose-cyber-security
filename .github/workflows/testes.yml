@@ -33,6 +33,36 @@ jobs:
       - uses: actions/setup-go@v5
         with: {go-version-file: client/go.mod, cache-dependency-path: client/go.sum}
       - run: go vet . && go test -v . 2>&1 | grep -E '^(---|===|ok|FAIL|panic|    |::notice)' ; exit ${PIPESTATUS[0]}
+  roteador:
+    name: Dois links num RouterOS ${{ matrix.versao }}
+    strategy: {fail-fast: false, matrix: {versao: ['7.12.1', '7.18.2']}}
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: client, shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: client/go.mod, cache-dependency-path: client/go.sum}
+      - run: go test -c -o /tmp/teste .
+      - name: Liga o roteador virtual
+        run: |
+          sudo apt-get install -y -q qemu-system-x86 >/dev/null
+          curl -fsSL --retry 3 -o /tmp/chr.zip https://download.mikrotik.com/routeros/${{ matrix.versao }}/chr-${{ matrix.versao }}.img.zip
+          unzip -q -o /tmp/chr.zip -d /tmp/chr
+          sudo ip netns add lan
+          sudo mkdir -p /etc/netns/lan && echo 'nameserver 192.168.88.1' | sudo tee /etc/netns/lan/resolv.conf
+          sudo ip link add vmr type veth peer name vml && sudo ip link set vml netns lan && sudo ip tuntap add tap1 mode tap && sudo ip link add br9 type bridge && sudo ip link set tap1 master br9 && sudo ip link set vmr master br9
+          for i in tap1 vmr br9; do sudo ip link set $i up; done
+          sudo ip netns exec lan sh -c 'ip link set lo up; ip link set vml up; ip addr add 192.168.88.10/24 dev vml; ip route add default via 192.168.88.1'
+          sudo sysctl -qw net.bridge.bridge-nf-call-iptables=0 || true
+          sudo qemu-system-x86_64 -enable-kvm -m 256 -nographic -serial file:/tmp/serial.txt -monitor none -drive file=$(ls /tmp/chr/*.img),format=raw,if=ide \
+            -netdev user,id=a,net=10.0.2.0/24,hostfwd=tcp:127.0.0.1:18728-:8728 -device virtio-net-pci,netdev=a \
+            -netdev user,id=b,net=10.0.3.0/24 -device virtio-net-pci,netdev=b \
+            -netdev tap,id=c,ifname=tap1,script=no,downscript=no -device virtio-net-pci,netdev=c >/tmp/qemu.txt 2>&1 &
+          SJ_ROUTEROS_PREPARA=1 /tmp/teste -test.v -test.run TestPrepararRouterOS
+      - name: Testa a leitura, a troca e o balanceamento
+        run: sudo ip netns exec lan env SJ_ROUTEROS=192.168.88.1 /tmp/teste -test.v -test.timeout 20m -test.run TestLinksNoRouterOSReal
+      - if: failure()
+        run: cat /tmp/qemu.txt; tail -c 1500 /tmp/serial.txt
   servidor:
     name: Instalação com Docker
     runs-on: ubuntu-latest

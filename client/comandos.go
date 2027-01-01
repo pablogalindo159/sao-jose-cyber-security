@@ -40,6 +40,14 @@ func executarComando(c Comando, vigiados []string) Resultado {
 		} else {
 			r.Anterior, err = protegerRouterOS(*c.Alvo, c.Tipo, c.Parametros)
 		}
+	case "mikrotik_usar_link", "mikrotik_balancear", "mikrotik_links_fim", "opnsense_usar_link":
+		if c.Alvo == nil {
+			err = errors.New("dispositivo não informado")
+		} else if c.Tipo == "opnsense_usar_link" {
+			err = linksOPNsense(*c.Alvo, c.Parametros["interface"])
+		} else {
+			err = linksRouterOS(*c.Alvo, c.Tipo, c.Parametros)
+		}
 	case "fraqueza_corrigir":
 		r.Anterior, err = corrigirFraqueza(c.Parametros["codigo"])
 	case "fraqueza_voltar":
