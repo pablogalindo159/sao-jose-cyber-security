@@ -549,7 +549,7 @@ func (m *routeros) provarReserva() error {
 	case err != nil:
 		return err
 	case num(n["packets"]) == 0:
-		return errors.New("esta máquina não sai para a internet por este roteador, então não consegui testar o link")
+		return fmt.Errorf("esta máquina não sai para a internet por este roteador, então não consegui testar o link %v %v", n, nat)
 	case falha != nil:
 		return fmt.Errorf("o link reserva não chegou até o painel: %w", falha)
 	case num(nat["packets"]) == 0:
