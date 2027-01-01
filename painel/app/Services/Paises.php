@@ -28,7 +28,7 @@ class Paises
             $n = count($l);
             $f = fopen($tmp, 'rb');
             while (($x = fgets($f)) !== false) {
-                $c = explode('|', $x);
+                $c = explode('|', rtrim($x));
                 // A lista completa traz também os blocos livres, sem dono.
                 if (($c[2] ?? '') === 'ipv4' && in_array($c[6] ?? '', ['allocated', 'assigned'], true) && preg_match('/^[A-Z]{2}$/', $c[1]) && ($i = ip2long($c[3] ?? '')) !== false && (int) $c[4] > 0) {
                     $l[] = pack('NN', $i, $i + (int) $c[4] - 1).$c[1]; // ordena igual aos números
