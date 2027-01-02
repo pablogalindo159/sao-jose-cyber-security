@@ -157,6 +157,9 @@ MikroTik, pfSense e OPNsense podem enviar a leitura sozinhos, a cada minuto. Nen
 | Outros equipamentos e proteção dos PCs | Sim | Não |
 | Latência e perda de pacotes do roteador | Sim | Não |
 
+- **Intervalo:** 1 ou 5 minutos, no cadastro. Use 5 em roteador antigo ou que seja centro de VPN.
+- **Cópia completa do MikroTik:** opção no cadastro, só para administrador. Guarda senhas e chaves e também o arquivo de restauração (`.backup`), tudo criptografado. Na tela as senhas aparecem escondidas, e cada download fica registrado. Ficam os 10 arquivos de restauração mais novos.
+- **Voltar o mesmo roteador:** abra a cópia, baixe o **arquivo de restauração**, arraste para **Files** no Winbox e clique em **Restore**, com a senha em branco. Ele reinicia como estava. Para outro aparelho, use a configuração em texto.
 - **Os dois juntos:** o computador manda na leitura e nas ações. Se ele ficar 3 minutos sem ler, o envio direto assume.
 - **Parou de enviar:** sem computador, vira "sem contato" em uns 5 minutos. Pode ser internet, energia ou o envio parado.
 - **Só envia:** o roteador não recebe ordens do painel e o script não se atualiza. Quando mudar o script ou a opção da cópia, gere e cole de novo.

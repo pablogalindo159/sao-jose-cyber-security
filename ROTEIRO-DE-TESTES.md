@@ -118,6 +118,8 @@ Teste nas suas lojas antes de instalar em cliente. Anote o que não bater e o te
 - [ ] Gerou o comando, colou no roteador e apareceu "Pronto"
 - [ ] Em 2 minutos a página mostra processador, links e velocidade parecidos com os do roteador
 - [ ] Parou o envio (ou tirou a internet): o alerta chegou em uns 5 minutos e fechou ao voltar
+- [ ] Cópia completa: a página da cópia mostra o botão **Arquivo de restauração** e ele baixa
+- [ ] Restaurou o arquivo em um MikroTik de bancada do mesmo modelo e a VPN voltou
 - [ ] Com o servidor junto: desligou o app do servidor e o roteador continuou aparecendo
 
 ## 7. Atendimento

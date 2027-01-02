@@ -55,14 +55,15 @@ jobs:
         if: matrix.versao == '7.18.2' || matrix.versao == '7.25.2'
         run: |
           (cd painel; php artisan tinker --execute='$c=App\Models\Copia::whereNotNull("sistema_em")->latest("id")->firstOrFail();file_put_contents("public/volta.backup",base64_decode($c->sistema));echo "restauracao ",$c->sistema_tam," completa ",json_encode($c->completa)," chave ",preg_match("/private-key=/",$c->conteudo),"\n";')
-          CHAVE=$(bash /tmp/r.sh ':put [/interface wireguard get wgteste private-key]' | tr -d '\r')
+          Q=':put ([/interface wireguard get [find name=wgteste] public-key] . " porta " . [/interface wireguard get [find name=wgteste] listen-port])'
+          CHAVE=$(bash /tmp/r.sh "$Q" | tr -d '\r'); echo "antes: $CHAVE"
           bash /tmp/r.sh '/user remove volta; /interface wireguard remove wgteste; /ip dhcp-server lease remove [find]; :put ("restam " . [:len [/interface wireguard find]])'
           bash /tmp/r.sh '/tool fetch url=http://10.0.2.2:8000/volta.backup dst-path=volta.backup output=file; :delay 2s; /file print where name~"volta"'
           timeout 30 bash /tmp/r.sh '/system backup load name=volta.backup password=""' || true
           sleep 20
           for i in $(seq 40); do bash /tmp/r.sh ':put ok' | grep -q ok && break; sleep 3; done
-          DEPOIS=$(bash /tmp/r.sh ':put [/interface wireguard get wgteste private-key]' | tr -d '\r')
-          [ -n "$CHAVE" ] && [ "$CHAVE" = "$DEPOIS" ] && echo "chave da VPN voltou igual"
+          DEPOIS=$(bash /tmp/r.sh "$Q" | tr -d '\r'); echo "depois: $DEPOIS"
+          if [ ${#CHAVE} -gt 50 ] && [ "$CHAVE" = "$DEPOIS" ]; then echo "chave da VPN voltou igual"; else bash /tmp/r.sh '/interface wireguard print detail'; exit 1; fi
           sshpass -p Senha123 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o PubkeyAuthentication=no volta@127.0.0.1 ':put ("usuario voltou com a senha, leases " . [:len [/ip dhcp-server lease find]])' | grep "leases 150"
       - if: failure()
         run: tail -30 /tmp/painel.txt; tail -40 painel/storage/logs/laravel.log | cut -c1-400; bash /tmp/r.sh '/log print'
