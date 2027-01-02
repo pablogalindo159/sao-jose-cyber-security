@@ -39,10 +39,18 @@ jobs:
           bash .github/roteadores/confere.sh mikrotik ${{ startsWith(matrix.versao, '6') && 'semcopia' || matrix.versao == '7.12.1' && 'semcopia' || '' }}
           grep -q Pronto /tmp/i.txt
           bash /tmp/r.sh '/file print'
-      - name: Peso do script
+      - name: Diagnostico da copia
+        if: failure() && startsWith(matrix.versao, '7')
         run: |
-          bash /tmp/r.sh '/system scheduler disable [find]; /tool fetch url=http://10.0.2.2:8000/antigo.rsc dst-path=antigo.rsc output=file; :delay 1s; /import file-name=antigo.rsc' | tail -2
-          for s in ANTIGO SJ-DIRETO; do bash /tmp/r.sh ":put (\"$s \" . [:tostr [:time {/system script run $s}]])" | tail -1; done || true
+          bash /tmp/r.sh '/export show-sensitive file=sj-t; :delay 3s; :put [/file get [/file find where name="sj-t.rsc"] size]; :put [:len ([/file read file="sj-t.rsc" offset=0 chunk-size=24000 as-value]->"data")]' || true
+          bash /tmp/r.sh ':local e do={:put "arq=$arq bin=$bin"; :put [:typeof $bin]; :local t [/file get [/file find where name=$arq] size]; :put $t; :local b ([/file read file=$arq offset=0 chunk-size=24000 as-value]->"data"); :put [:len $b]; :put [:len [:convert $b to=base64]]}; :do {$e arq="sj-t.rsc" bin=0} on-error={:put erro}; $e arq="sj-t.rsc" bin=0' || true
+          bash /tmp/r.sh '/system backup save name=sj-t dont-encrypt=yes; :delay 2s; /file print'  || true
+          grep -n "copia" /tmp/painel.txt | tail -5
+      - name: Peso do script
+        if: always()
+        run: |
+          bash /tmp/r.sh '/system scheduler disable [find]; /tool fetch url=http://10.0.2.2:8000/antigo.rsc dst-path=antigo.rsc output=file; :delay 1s; /import file-name=antigo.rsc; /tool fetch url=http://10.0.2.2:8000/novo.rsc dst-path=novo.rsc output=file; :delay 1s; /import file-name=novo.rsc' | tail -2
+          for s in ANTIGO NOVO ANTIGO NOVO; do bash /tmp/r.sh ":put (\"$s \" . [:tostr [:time {/system script run $s}]])" | tail -1; done || true
       - name: Apaga tudo e volta pela copia
         if: matrix.versao == '7.18.2' || matrix.versao == '7.25.2'
         run: |

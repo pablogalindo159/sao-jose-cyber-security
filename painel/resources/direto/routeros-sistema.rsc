@@ -2,6 +2,6 @@
 :do {
   /system backup save name=sj-copia dont-encrypt=yes
   :delay 3s
-  $envia arq="sj-copia.backup" rota="copia-sistema" bin=true
+  $envia arq="sj-copia.backup" rota="copia-sistema" bin=1
 } on-error={ :set ok false }
 :do { /file remove sj-copia.backup } on-error={}
