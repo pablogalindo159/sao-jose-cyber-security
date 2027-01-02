@@ -4,17 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\Acesso;
 use App\Models\Auditoria;
-use App\Models\Cliente;
 use App\Models\Comando;
 use App\Models\Evento;
 use App\Models\Maquina;
 use App\Services\Avaliador;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class MaquinaController extends Controller
 {
-    public function index(Request $r)
+    public function index(Request $r, Escopo $e)
     {
         $f = $r->validate(['busca' => 'nullable|string|max:100', 'cliente' => 'nullable|integer', 'situacao' => 'nullable|in:online,offline,desvinculada', 'tipo' => 'nullable|in:estacao,servidor']);
         $limite = now()->subMinutes(config('sj.minutos_offline'));
@@ -22,13 +22,11 @@ class MaquinaController extends Controller
 
         return view('maquinas.index', [
             'f' => $f,
-            'clientes' => Cliente::orderBy('nome')->get(['id', 'nome']),
-            'maquinas' => Maquina::with('cliente', 'unidade')
+            'maquinas' => $e->em(Maquina::with('cliente', 'unidade'))
                 ->withCount(['incidentes as abertos' => fn ($q) => $q->whereNull('resolvido_em')])
                 ->when($s === 'desvinculada', fn ($q) => $q->whereNotNull('desvinculada_em'), fn ($q) => $q->whereNull('desvinculada_em'))
                 ->when($s === 'online', fn ($q) => $q->where('visto_em', '>', $limite))
                 ->when($s === 'offline', fn ($q) => $q->where('visto_em', '<=', $limite))
-                ->when($f['cliente'] ?? null, fn ($q, $c) => $q->where('cliente_id', $c))
                 ->when($f['tipo'] ?? null, fn ($q, $t) => $q->where('tipo', $t))
                 ->when($f['busca'] ?? null, fn ($q, $b) => $q->where(fn ($w) => $w->whereLike('nome', "%$b%")->orWhereLike('apelido', "%$b%")))
                 ->orderBy('nome')->paginate(40)->withQueryString(),

@@ -6,6 +6,7 @@ use App\Models\Auditoria;
 use App\Models\Maquina;
 use App\Services\Avaliador;
 use App\Services\BloqueioSites;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -18,9 +19,9 @@ class ArquivoController extends Controller
 
     public const ACOES = ['apagado' => 'Apagou', 'alterado' => 'Criou ou alterou', 'movido' => 'Renomeou, moveu ou pôs na lixeira'];
 
-    public function index()
+    public function index(Escopo $e)
     {
-        $l = Maquina::emUso()->with('cliente', 'unidade')->where('sistema', 'windows')->orderBy('cliente_id')->orderByDesc('tipo')->orderBy('nome')->get();
+        $l = $e->em(Maquina::emUso())->with('cliente', 'unidade')->where('sistema', 'windows')->orderBy('cliente_id')->orderByDesc('tipo')->orderBy('nome')->get();
 
         return view('arquivos.index', ['ligadas' => $l->filter(fn ($m) => $m->pastas_registradas), 'outras' => $l->reject(fn ($m) => $m->pastas_registradas)]);
     }

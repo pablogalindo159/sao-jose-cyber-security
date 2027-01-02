@@ -7,19 +7,20 @@ use App\Models\Cliente;
 use App\Models\Contrato;
 use App\Models\Mensalidade;
 use App\Models\Plano;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class ContratoController extends Controller
 {
-    public function index()
+    public function index(Escopo $e)
     {
-        $c = Contrato::with('cliente', 'plano')->orderByDesc('ativo')->orderBy('id')->get();
+        $c = $e->em(Contrato::with('cliente', 'plano'))->orderByDesc('ativo')->orderBy('id')->get();
 
         return view('contratos.index', [
             'contratos' => $c, 'usos' => $c->where('ativo', true)->mapWithKeys(fn ($x) => [$x->id => $x->uso(now())]),
             'planos' => Plano::orderByDesc('ativo')->orderBy('nome')->get(),
-            'mensalidades' => Mensalidade::with('contrato.cliente')->whereNull('paga_em')->orderBy('vence_em')->limit(100)->get(),
+            'mensalidades' => Mensalidade::with('contrato.cliente')->whereNull('paga_em')->when($e->cliente, fn ($q, $x) => $q->whereRelation('contrato', 'cliente_id', $x->id))->orderBy('vence_em')->limit(100)->get(),
         ]);
     }
 

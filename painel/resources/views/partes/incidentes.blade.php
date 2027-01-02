@@ -1,6 +1,6 @@
 <div class="rola"><table><thead><tr><th>Data/hora</th>@if($comMaquina ?? true)<th>Unidade / cliente</th>@endif<th>Incidente</th><th>Severidade</th><th>Situação</th></tr></thead><tbody>
 @foreach($incidentes as $i)<tr><td style="white-space:nowrap">{{ $i->aberto_em->format('d/m/Y H:i') }}</td>
-@if($comMaquina ?? true)@php($o=$i->origem())@php($cn=$i->cliente?->nome ?? 'Sem cliente')@php($un=$o instanceof \App\Models\Cliente ? null : $o?->unidade)<td>{{ $un?->nome ?? $cn }}@if($un)<div class="sec peq">{{ $cn }}</div>@endif</td>@endif
+@if($comMaquina ?? true)@php($o=$i->origem())@php($cn=$i->cliente?->nome ?? 'Sem cliente')@php($un=$i->local())<td>{{ $un?->nome ?? $cn }}@if($un)<div class="sec peq">{{ $cn }}</div>@endif</td>@endif
 <td><a class="tt" href="/incidentes/{{ $i->id }}">{{ $i->titulo }}</a>@if(($comMaquina ?? true) && ($i->maquina_id || $i->dispositivo_id))<div class="peq"><a href="{{ $o->link() }}">{{ $o->titulo() }}</a></div>@endif @if($i->resolvido_em && $i->nota && ($acoes ?? false))<div class="sec peq">{{ $i->nota }}</div>@endif</td>
 <td><span class="tag {{ $i->severidade }}">{{ \App\Models\Incidente::SEVERIDADES[$i->severidade] }}</span></td>
 <td><span class="tag {{ $i->resolvido_em ? 'online' : ($i->assumido_em ? 'baixa' : 'offline') }}">{{ $i->situacao() }}</span>@if($i->relationLoaded('responsavel') && $i->responsavel)<div class="sec peq">{{ $i->responsavel->name }}</div>@endif @if(($acoes ?? false) && !$i->resolvido_em && $i->atrasado())<div class="peq t-ruim">Fora do prazo</div>@endif

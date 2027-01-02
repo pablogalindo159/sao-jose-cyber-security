@@ -20,6 +20,7 @@ use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -37,35 +38,34 @@ class DispositivoController extends Controller
         'cftv' => ['CFTV', ['cftv', 'camera']],
     ];
 
-    public function index(Request $r)
+    public function index(Request $r, Escopo $e)
     {
         $f = $r->validate(['grupo' => ['nullable', Rule::in(array_keys(self::GRUPOS))], 'busca' => 'nullable|string|max:100', 'cliente' => 'nullable|integer']);
         [$titulo, $tipos] = self::GRUPOS[$f['grupo'] ?? ''] ?? ['Dispositivos', null];
 
         return view('dispositivos.index', [
-            'peers' => ($f['grupo'] ?? '') === 'vpn' ? $this->peers($f['cliente'] ?? null) : null,
-            'ovpn' => ($f['grupo'] ?? '') === 'vpn' ? $this->ovpn($f['cliente'] ?? null) : null,
-            'f' => $f, 'titulo' => $titulo, 'clientes' => Cliente::orderBy('nome')->get(['id', 'nome']),
-            'dispositivos' => Dispositivo::with('cliente', 'unidade', 'maquina')
+            'peers' => ($f['grupo'] ?? '') === 'vpn' ? $this->peers($e) : null,
+            'ovpn' => ($f['grupo'] ?? '') === 'vpn' ? $this->ovpn($e) : null,
+            'f' => $f, 'titulo' => $titulo,
+            'dispositivos' => $e->em(Dispositivo::with('cliente', 'unidade', 'maquina'))
                 ->when($tipos, fn ($q) => $q->whereIn('tipo', $tipos))
-                ->when($f['cliente'] ?? null, fn ($q, $c) => $q->where('cliente_id', $c))
                 ->when($f['busca'] ?? null, fn ($q, $b) => $q->where(fn ($w) => $w->whereLike('nome', "%$b%")->orWhereLike('ip', "%$b%")))
                 ->orderBy('nome')->paginate(40)->withQueryString(),
         ]);
     }
 
     /** Túneis e usuários conectados de todos os equipamentos lidos há pouco. */
-    private function ovpn(?int $cliente): array
+    private function ovpn(Escopo $e): array
     {
-        $l = Dispositivo::emUso()->with('cliente')->when($cliente, fn ($q) => $q->where('cliente_id', $cliente))->where('dados_em', '>', now()->subMinutes(10))->get();
+        $l = $e->em(Dispositivo::emUso()->with('cliente'))->where('dados_em', '>', now()->subMinutes(10))->get();
         $tira = fn ($k) => $l->flatMap(fn ($d) => collect($d->dados[$k] ?? [])->map(fn ($x) => $x + ['equip' => $d]));
 
         return ['tuneis' => $tira('ovpn')->sortBy('ativo')->values(), 'usuarios' => $tira('ovpn_usuarios')->sortByDesc('desde')->values()];
     }
 
-    private function peers(?int $cliente)
+    private function peers(Escopo $e)
     {
-        return Dispositivo::emUso()->with('cliente')->when($cliente, fn ($q) => $q->where('cliente_id', $cliente))->whereNotNull('dados_em')->get()
+        return $e->em(Dispositivo::emUso()->with('cliente'))->whereNotNull('dados_em')->get()
             ->flatMap(fn ($d) => collect($d->dados['peers'] ?? [])->map(fn ($p) => $p + ['equip' => $d, 'online' => isset($p['handshake_ha']) && $p['handshake_ha'] <= 300 && $d->situacao() === 'online']))->sortBy('online')->values();
     }
 
@@ -138,6 +138,22 @@ class DispositivoController extends Controller
         $this->pedir($r, $dispositivo, $t, $par);
 
         return back()->with('ok', str_ends_with($t, '_link') ? 'Pedido enviado. O app testa a internet antes de confirmar: leva até dois minutos.' : 'Pedido enviado. O resultado aparece em até um minuto.');
+    }
+
+    /** Velocidade contratada de cada link: só para os gráficos, não muda nada no roteador. */
+    public function velocidades(Request $r, Dispositivo $dispositivo)
+    {
+        $d = $r->validate(['vel' => 'required|array|max:8', 'vel.*.down' => 'nullable|integer|between:1,100000', 'vel.*.up' => 'nullable|integer|between:1,100000']);
+        $v = [];
+        foreach (array_values($dispositivo->dados['links'] ?? []) as $n => $l) {
+            if (! empty($d['vel'][$n]['down'])) {
+                $v[$l['id']] = ['down' => (int) $d['vel'][$n]['down'], 'up' => (int) ($d['vel'][$n]['up'] ?? 0) ?: null];
+            }
+        }
+        $dispositivo->update(['link_vel' => $v ?: null]);
+        Auditoria::registrar('Velocidade dos links', $dispositivo->cliente->nome.' / '.$dispositivo->nome, array_map(fn ($x) => $x['down'].'/'.($x['up'] ?? '-').' Mbps', $v));
+
+        return redirect($dispositivo->link().'#links')->with('ok', 'Velocidades salvas.');
     }
 
     public function balancear(Request $r, Dispositivo $dispositivo)
@@ -244,7 +260,7 @@ class DispositivoController extends Controller
     public function form(Request $r, ?Dispositivo $dispositivo = null)
     {
         $d = $dispositivo ?? new Dispositivo(['tipo' => $r->query('tipo', 'mikrotik')]);
-        $cliente = $d->cliente ?? Cliente::where('ativo', true)->find((int) $r->query('cliente', $r->old('cliente_id')));
+        $cliente = $d->cliente ?? Cliente::where('ativo', true)->find((int) $r->query('cliente', $r->old('cliente_id', app(Escopo::class)->cliente?->id)));
 
         return view('dispositivos.form', [
             'd' => $d, 'cliente' => $cliente,
@@ -378,9 +394,9 @@ class DispositivoController extends Controller
         return redirect('/dispositivos')->with('ok', 'Dispositivo excluído.');
     }
 
-    public function unidades()
+    public function unidades(Escopo $e)
     {
-        return view('dispositivos.unidades', ['unidades' => Unidade::with('cliente')->orderBy('cliente_id')->orderByDesc('central')->orderBy('nome')->paginate(50)]);
+        return view('dispositivos.unidades', ['unidades' => Unidade::with('cliente')->when($e->cliente, fn ($q, $c) => $q->where('cliente_id', $c->id))->orderBy('cliente_id')->orderByDesc('central')->orderBy('nome')->paginate(50)]);
     }
 
     public function central(Unidade $unidade)

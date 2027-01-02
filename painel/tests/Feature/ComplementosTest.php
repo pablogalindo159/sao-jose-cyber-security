@@ -295,6 +295,6 @@ class ComplementosTest extends TestCase
         $this->enviar($e('192.168.0.50'));
         $this->assertSame('alta', Incidente::sole()->severidade);
         $this->como();
-        $this->get('/?tv=1')->assertOk()->assertSee('Sair do modo TV');
+        $this->get('/?tv=1')->assertRedirect('/painel-tv');
     }
 }

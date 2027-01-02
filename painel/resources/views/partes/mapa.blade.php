@@ -1,0 +1,3 @@
+@php($rot = \App\Services\Panorama::ROTULOS)
+<div class="topologia"><div class="no central {{ $mapa['central']->estado }}">@include('partes.ic',['n'=>'server'])<span>{{ $mapa['central']->nome }}<small>Unidade central</small></span><em class="{{ $mapa['central']->estado }}">{{ $rot[$mapa['central']->estado] }}</em></div>
+@if($mapa['filhas']->isNotEmpty())<div class="ramos">@foreach($mapa['filhas'] as $u)<div class="ramo {{ $u->estado }}"><div class="no {{ $u->estado }}">@include('partes.ic',['n'=>'store'])<span>{{ $u->nome }}<span class="pt {{ $u->estado }}">{{ $rot[$u->estado] }}</span></span></div></div>@endforeach</div>@endif</div>

@@ -33,6 +33,17 @@ class Incidente extends Model
         return $this->belongsTo(Cliente::class);
     }
 
+    /** Só nos alertas do local inteiro; nos outros, a filial é a do equipamento. */
+    public function unidade(): BelongsTo
+    {
+        return $this->belongsTo(Unidade::class);
+    }
+
+    public function local(): ?Unidade
+    {
+        return $this->maquina?->unidade ?? $this->dispositivo?->unidade ?? $this->unidade;
+    }
+
     public function itens(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(IncidenteItem::class);

@@ -5,14 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Cliente;
 use App\Models\Incidente;
 use App\Services\Relatorio;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 class RelatorioController extends Controller
 {
-    public function index()
+    public function index(Escopo $e)
     {
-        return view('relatorios.index', ['clientes' => Cliente::with('unidades')->orderBy('nome')->get()]);
+        return view('relatorios.index', ['e' => $e, 'clientes' => Cliente::with('unidades')->orderBy('nome')->get()]);
     }
 
     private function filtro(Request $r): array

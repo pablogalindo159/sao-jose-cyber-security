@@ -177,6 +177,7 @@ class Avaliador
         $this->vigiados($d, $dados);
         $this->vpn($d, $dados);
         $this->links($d, $dados, $antes);
+        $this->trafegoLinks($d, $dados);
     }
 
     /** Corta textos longos e descarta estruturas inesperadas vindas de fora. */
@@ -208,6 +209,21 @@ class Avaliador
         $faixa = ['dispositivo_id' => $d->id, 'inicio' => $this->faixa()];
         DB::table('trafego')->insertOrIgnore($faixa);
         DB::table('trafego')->where($faixa)->incrementEach(['rx' => (float) ($i['rx_bps'] ?? 0), 'tx' => (float) ($i['tx_bps'] ?? 0), 'amostras' => 1]);
+    }
+
+    /** No MikroTik o link tem o nome da interface: dá para medir cada um, não só o principal. */
+    private function trafegoLinks(Dispositivo $d, array $x): void
+    {
+        $ifs = collect($x['interfaces'] ?? [])->keyBy('nome');
+        foreach ($d->integracao === 'routeros' ? array_slice($x['links'] ?? [], 0, 8) : [] as $l) {
+            $i = $ifs->get($l['id'] ?? '');
+            if (! $i || ! empty($i['nova'])) {
+                continue;
+            }
+            $faixa = ['dispositivo_id' => $d->id, 'link' => mb_substr($l['id'], 0, 60), 'inicio' => $this->faixa()];
+            DB::table('trafego_links')->insertOrIgnore($faixa);
+            DB::table('trafego_links')->where($faixa)->incrementEach(['rx' => (float) ($i['rx_bps'] ?? 0), 'tx' => (float) ($i['tx_bps'] ?? 0), 'amostras' => 1]);
+        }
     }
 
     private function avaliarDados(Dispositivo $d, array $x): void
@@ -735,6 +751,7 @@ class Avaliador
             return false;
         }
         $novo = Incidente::insertOrIgnore($campo + [
+            'unidade_id' => $unidade,
             'tipo' => mb_substr($tipo, 0, 30), 'severidade' => $sev, 'titulo' => mb_substr($titulo, 0, 200), 'categoria' => $categoria,
             'chave_aberta' => $chave, 'aberto_em' => now(), 'prazo_em' => now()->addHours((int) Ajuste::ler('sla_'.$sev)), 'created_at' => now(), 'updated_at' => now(),
         ]) > 0;

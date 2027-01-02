@@ -1,0 +1,1 @@
+<form><select name="periodo" aria-label="Período" data-envia>@foreach(\App\Services\Resumo::PERIODOS as $k=>[$nm])<option value="{{ $k }}" @selected($periodo===$k)>{{ $nm }}</option>@endforeach</select>@include('partes.fcliente')</form>

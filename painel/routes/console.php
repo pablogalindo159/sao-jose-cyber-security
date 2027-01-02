@@ -249,7 +249,7 @@ Artisan::command('sj:limpar', function () {
     $m = Metrica::where('registrado_em', '<', now()->subDays(config('sj.dias_metricas')))->delete();
     $a = Auditoria::where('criado_em', '<', now()->subDays(config('sj.dias_auditoria')))->delete();
     Illuminate\Support\Facades\DB::table('disponibilidade')->where('inicio', '<', now()->subDays(config('sj.dias_disponibilidade')))->delete();
-    foreach (['trafego' => ['inicio', 'dias_metricas'], 'eventos' => ['ocorrido_em', 'dias_eventos'], 'avisos' => ['created_at', 'dias_metricas'], 'comandos' => ['created_at', 'dias_eventos'], 'envios_externos' => ['created_at', 'dias_metricas']] as $t => [$col, $dias]) {
+    foreach (['trafego' => ['inicio', 'dias_metricas'], 'trafego_links' => ['inicio', 'dias_metricas'], 'eventos' => ['ocorrido_em', 'dias_eventos'], 'avisos' => ['created_at', 'dias_metricas'], 'comandos' => ['created_at', 'dias_eventos'], 'envios_externos' => ['created_at', 'dias_metricas']] as $t => [$col, $dias]) {
         Illuminate\Support\Facades\DB::table($t)->where($col, '<', now()->subDays(config("sj.$dias")))->delete();
     }
     Illuminate\Support\Facades\DB::table('dns_acessos')->where('hora', '<', now()->subDays(config('dns.dias_registro')))->delete();

@@ -122,6 +122,13 @@ Teste nas suas lojas antes de instalar em cliente. Anote o que não bater e o te
 - [ ] Restaurou o arquivo em um MikroTik de bancada do mesmo modelo e a VPN voltou
 - [ ] Com o servidor junto: desligou o app do servidor e o roteador continuou aparecendo
 
+## 6.10 Escolha de empresa e TV
+- [ ] Escolheu uma empresa no topo: Alertas, Servidores e Backup mostram só ela
+- [ ] Escolheu uma filial: aparecem só os equipamentos dela
+- [ ] Criou o link da TV, abriu na TV sem login e as duas telas se revezam
+- [ ] Ligou o som na TV, desligou um equipamento de teste e o alerta crítico piscou e tocou
+- [ ] Cancelou um link de teste e a TV parou de mostrar os dados
+
 ## 7. Atendimento
 - [ ] Abriu chamado, registrou tempo e anexo, resolveu
 - [ ] Acesso remoto: conectou, encerrou, lançou o tempo; a senha antiga não funciona mais

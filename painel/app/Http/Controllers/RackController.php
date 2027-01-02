@@ -11,15 +11,16 @@ use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class RackController extends Controller
 {
-    public function index()
+    public function index(Escopo $e)
     {
-        return view('racks.index', ['racks' => Rack::with('cliente', 'unidade')->withCount('itens')->orderBy('cliente_id')->orderBy('nome')->paginate(50), 'clientes' => Cliente::with('unidades')->where('ativo', true)->orderBy('nome')->get()]);
+        return view('racks.index', ['racks' => $e->em(Rack::with('cliente', 'unidade'))->withCount('itens')->orderBy('cliente_id')->orderBy('nome')->paginate(50), 'clientes' => Cliente::with('unidades')->where('ativo', true)->when($e->cliente, fn ($q, $c) => $q->whereKey($c->id))->orderBy('nome')->get()]);
     }
 
     public function criar(Request $r)

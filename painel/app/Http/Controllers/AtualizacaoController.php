@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\AtualizacaoWindows;
 use App\Models\Auditoria;
-use App\Models\Cliente;
 use App\Models\Maquina;
 use App\Services\WinUpdate;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -15,16 +15,15 @@ use Illuminate\Validation\ValidationException;
 
 class AtualizacaoController extends Controller
 {
-    public function index(Request $r)
+    public function index(Request $r, Escopo $e)
     {
-        $c = (int) $r->query('cliente');
-        $ms = Maquina::emUso()->where('sistema', 'windows')->when($c, fn ($q) => $q->where('cliente_id', $c))->with('cliente', 'unidade')->orderBy('cliente_id')->orderByDesc('tipo')->orderBy('nome')->get()
+        $ms = $e->em(Maquina::emUso())->where('sistema', 'windows')->with('cliente', 'unidade')->orderBy('cliente_id')->orderByDesc('tipo')->orderBy('nome')->get()
             ->sortByDesc(fn ($m) => $m->inventario['atualizacoes']['seguranca'] ?? 0)->groupBy('cliente.nome')->sortKeys();
 
         return view('atualizacoes', [
-            'maquinas' => $ms, 'cliente' => $c, 'clientes' => Cliente::where('ativo', true)->orderBy('nome')->get(['id', 'nome']), 'marcada' => (int) $r->query('maquina'),
-            'vivas' => AtualizacaoWindows::vivas()->with('maquina.cliente', 'autor')->when($c, fn ($q) => $q->whereRelation('maquina', 'cliente_id', $c))->orderBy('quando')->get(),
-            'feitas' => AtualizacaoWindows::whereNotIn('estado', AtualizacaoWindows::VIVAS)->with('maquina.cliente', 'autor')->when($c, fn ($q) => $q->whereRelation('maquina', 'cliente_id', $c))->latest('updated_at')->paginate(20)->withQueryString(),
+            'maquinas' => $ms, 'cliente' => (int) $r->query('cliente'), 'marcada' => (int) $r->query('maquina'),
+            'vivas' => $e->em(AtualizacaoWindows::vivas())->with('maquina.cliente', 'autor')->orderBy('quando')->get(),
+            'feitas' => $e->em(AtualizacaoWindows::whereNotIn('estado', AtualizacaoWindows::VIVAS))->with('maquina.cliente', 'autor')->latest('updated_at')->paginate(20)->withQueryString(),
         ]);
     }
 

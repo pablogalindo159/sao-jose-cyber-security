@@ -1,5 +1,5 @@
 @extends('base')@section('titulo','Backup em nuvem')@section('corpo')
-<div class="topo"><div><h1>Backup em nuvem</h1><span class="sec">{{ $cliente ? $cliente->nome.' · ' : '' }}{{ $em ? 'Conferido em '.\Illuminate\Support\Carbon::parse($em)->format('d/m H:i') : 'Ainda não conferido' }}@if($cliente) · <a href="/backup">Ver todos</a>@endif</span></div></div>
+<div class="topo"><div><h1>Backup em nuvem</h1><span class="sec">{{ $em ? 'Conferido em '.\Illuminate\Support\Carbon::parse($em)->format('d/m H:i') : 'Ainda não conferido' }}</span></div></div>
 @if(!$ligado)<section class="cx"><p>O acompanhamento está desligado. @can('administrar')<a href="/configuracoes#backup">Informar a chave da API</a>@else Peça a um administrador para ligar.@endcan</p></section>@else
 @if($estado)<div class="msg erro">A última consulta falhou: {{ $estado }}</div>@endif
 <section class="cx"><h2>Computadores <small>{{ $lista->count() }}</small></h2>@if($lista->isEmpty())<p class="vazio">Nenhum computador. A consulta roda a cada hora.</p>@else<div class="rola"><table><thead><tr><th>Computador</th><th>Cliente</th><th>Situação</th><th>Último backup bom</th><th>Próximo</th>@can('operar')<th>Vínculo</th>@endcan</tr></thead><tbody>

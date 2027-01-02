@@ -28,6 +28,8 @@ class PfSenseVpnTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Fora do horário comercial, a VPN gera alerta: o teste não pode depender da hora em que roda.
+        $this->travelTo(now()->setTime(10, 0));
         $this->c = Cliente::create(['nome' => 'Cliente A', 'autorizado_em' => now(), 'ativo' => true]);
         $x = CodigoAtivacao::gerarTexto();
         CodigoAtivacao::create(['cliente_id' => $this->c->id, 'hash' => CodigoAtivacao::hashDe($x), 'final' => 'AAAA', 'limite_usos' => 1, 'expira_em' => now()->addDay()]);

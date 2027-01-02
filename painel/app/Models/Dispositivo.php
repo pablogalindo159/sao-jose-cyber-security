@@ -56,7 +56,7 @@ class Dispositivo extends Model
     {
         return [
             'verificado_em' => 'datetime', 'respondeu_em' => 'datetime', 'dados_em' => 'datetime', 'dados_app_em' => 'datetime', 'direto_em' => 'datetime', 'direto_desde' => 'datetime', 'direto_cont' => 'array', 'copia_completa' => 'boolean', 'foto_em' => 'datetime', 'dados' => 'array',
-            'link_desde' => 'datetime', 'int_tls' => 'boolean', 'permite_acoes' => 'boolean', 'fazer_backup' => 'boolean', 'backup_em' => 'datetime', 'vigiados' => 'array', 'balanceamento' => 'array', 'contadores' => 'array', 'int_usuario' => 'encrypted', 'int_senha' => 'encrypted', 'zbx_comunidade' => 'encrypted',
+            'link_desde' => 'datetime', 'link_vel' => 'array', 'int_tls' => 'boolean', 'permite_acoes' => 'boolean', 'fazer_backup' => 'boolean', 'backup_em' => 'datetime', 'vigiados' => 'array', 'balanceamento' => 'array', 'contadores' => 'array', 'int_usuario' => 'encrypted', 'int_senha' => 'encrypted', 'zbx_comunidade' => 'encrypted',
         ];
     }
 

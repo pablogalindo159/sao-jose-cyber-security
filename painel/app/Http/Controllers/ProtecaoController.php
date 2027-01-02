@@ -11,6 +11,7 @@ use App\Models\Protecao;
 use App\Services\Ia;
 use App\Services\Resposta;
 use App\Services\Vulnerabilidades;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -18,16 +19,15 @@ class ProtecaoController extends Controller
 {
     public function __construct(private Resposta $r) {}
 
-    public function index(Request $r)
+    public function index(Escopo $e)
     {
-        $f = $r->validate(['cliente' => 'nullable|integer']);
-        $q = fn () => Protecao::with('cliente', 'maquina', 'dispositivo', 'autor')->when($f['cliente'] ?? null, fn ($q, $c) => $q->where('cliente_id', $c));
+        $q = fn () => $e->em(Protecao::with('cliente', 'maquina', 'dispositivo', 'autor'));
 
         return view('protecao.index', [
-            'f' => $f, 'pendentes' => $q()->whereIn('estado', ['ativa', 'aplicando', 'desfazendo'])->orderByRaw("case tipo when 'isolar' then 0 else 1 end")->latest('id')->limit(200)->get(),
+            'pendentes' => $q()->whereIn('estado', ['ativa', 'aplicando', 'desfazendo'])->orderByRaw("case tipo when 'isolar' then 0 else 1 end")->latest('id')->limit(200)->get(),
             'historico' => $q()->whereIn('estado', ['mantida', 'desfeita', 'falhou'])->latest('id')->paginate(30)->withQueryString(),
-            'clientes' => Cliente::where('ativo', true)->orderBy('nome')->get(),
-            'analises' => AnaliseConfig::with('dispositivo.cliente')->when($f['cliente'] ?? null, fn ($q, $c) => $q->whereHas('dispositivo', fn ($d) => $d->where('cliente_id', $c)))->orderBy('nota')->limit(50)->get(),
+            'clientes' => Cliente::where('ativo', true)->when($e->cliente, fn ($q, $c) => $q->whereKey($c->id))->orderBy('nome')->get(),
+            'analises' => $e->em(AnaliseConfig::with('dispositivo.cliente'))->orderBy('nota')->limit(50)->get(),
         ]);
     }
 

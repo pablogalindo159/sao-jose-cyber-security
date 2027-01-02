@@ -10,20 +10,20 @@ use App\Models\IncidenteItem;
 use App\Models\User;
 use App\Services\Ia;
 use App\Services\Notificador;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class IncidenteController extends Controller
 {
-    public function index(Request $r)
+    public function index(Request $r, Escopo $e)
     {
         $f = $r->validate(['ver' => 'nullable|in:abertos,todos', 'cliente' => 'nullable|integer', 'severidade' => ['nullable', Rule::in(array_keys(Incidente::SEVERIDADES))], 'categoria' => 'nullable|in:monitoramento,seguranca,chamado']);
         $ver = ($f['ver'] ?? '') === 'todos' ? 'todos' : 'abertos';
 
-        return view('incidentes', ['ver' => $ver, 'f' => $f, 'clientes' => Cliente::orderBy('nome')->get(['id', 'nome']), 'incidentes' => Incidente::with('cliente', 'maquina.cliente', 'maquina.unidade', 'dispositivo.cliente', 'dispositivo.unidade', 'responsavel')
+        return view('incidentes', ['ver' => $ver, 'f' => $f, 'incidentes' => $e->em(Incidente::with('cliente', 'unidade', 'maquina.cliente', 'maquina.unidade', 'dispositivo.cliente', 'dispositivo.unidade', 'responsavel'))
             ->when($ver === 'abertos', fn ($q) => $q->whereNull('resolvido_em')->orderByRaw(Incidente::ORDEM))
-            ->when($f['cliente'] ?? null, fn ($q, $c) => $q->where('cliente_id', $c))
             ->when($f['severidade'] ?? null, fn ($q, $s) => $q->where('severidade', $s))
             ->when($f['categoria'] ?? null, fn ($q, $s) => $q->where('categoria', $s))
             ->latest('aberto_em')->paginate(30)->withQueryString()]);
@@ -37,9 +37,9 @@ class IncidenteController extends Controller
         ]);
     }
 
-    public function novo(Request $r)
+    public function novo(Escopo $e)
     {
-        return view('chamado', ['clientes' => Cliente::where('ativo', true)->orderBy('nome')->get(['id', 'nome']), 'cliente' => (int) $r->query('cliente')]);
+        return view('chamado', ['clientes' => Cliente::where('ativo', true)->orderBy('nome')->get(['id', 'nome']), 'cliente' => (int) $e->cliente?->id]);
     }
 
     public function criar(Request $r, Notificador $n)

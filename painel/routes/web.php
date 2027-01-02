@@ -23,6 +23,7 @@ use App\Http\Controllers\ProtecaoController;
 use App\Http\Controllers\RackController;
 use App\Http\Controllers\RelatorioController;
 use App\Http\Controllers\SegurancaController;
+use App\Http\Controllers\TvController;
 use App\Http\Controllers\VpnController;
 use Illuminate\Support\Facades\Route;
 
@@ -43,8 +44,17 @@ Route::middleware('auth')->group(function () {
     Route::post('2fa/configurar', [AcessoController::class, 'confirmar']);
 });
 
-Route::middleware(['auth', '2fa'])->group(function () {
+// TV: só leitura, com a chave do próprio link.
+Route::middleware('throttle:120,1')->group(function () {
+    Route::get('tv/{chave}', [TvController::class, 'publica'])->where('chave', '[a-z0-9]{12}');
+    Route::get('tv/{chave}/dados', [TvController::class, 'publicaDados'])->where('chave', '[a-z0-9]{12}');
+});
+
+Route::middleware(['auth', '2fa', 'escopo'])->group(function () {
     Route::get('/', PainelController::class);
+    Route::post('ver', [PainelController::class, 'escolher']);
+    Route::get('painel-tv', [TvController::class, 'ver']);
+    Route::get('painel-tv/dados', [TvController::class, 'verDados']);
     Route::get('conta', [EquipeController::class, 'conta']);
     Route::post('conta/senha', [EquipeController::class, 'trocarSenha']);
 
@@ -138,6 +148,7 @@ Route::middleware(['auth', '2fa'])->group(function () {
         Route::get('dispositivos/{dispositivo}/editar', [DispositivoController::class, 'form']);
         Route::put('dispositivos/{dispositivo}', [DispositivoController::class, 'salvar']);
         Route::delete('dispositivos/{dispositivo}', [DispositivoController::class, 'excluir']);
+        Route::post('dispositivos/{dispositivo}/velocidades', [DispositivoController::class, 'velocidades'])->whereNumber('dispositivo');
         Route::post('unidades/{unidade}/central', [DispositivoController::class, 'central']);
         Route::put('maquinas/{maquina}', [MaquinaController::class, 'salvar']);
         Route::post('incidentes/{incidente}/assumir', [IncidenteController::class, 'assumir']);
@@ -176,6 +187,9 @@ Route::middleware(['auth', '2fa'])->group(function () {
         Route::post('atualizacoes', [AtualizacaoController::class, 'criar']);
         Route::delete('atualizacoes/{atualizacao}', [AtualizacaoController::class, 'cancelar'])->whereNumber('atualizacao');
         Route::post('instalacao/versao', [InstalacaoController::class, 'versao']);
+        Route::get('tvs', [TvController::class, 'index']);
+        Route::post('tvs', [TvController::class, 'criar'])->middleware('throttle:20,1');
+        Route::delete('tvs/{tv}', [TvController::class, 'cancelar'])->whereNumber('tv');
         Route::get('configuracoes', [ConfiguracaoController::class, 'index']);
         Route::post('configuracoes', [ConfiguracaoController::class, 'salvar']);
         Route::post('configuracoes/testar', [ConfiguracaoController::class, 'testar'])->middleware('throttle:10,1');

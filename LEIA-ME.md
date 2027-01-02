@@ -39,12 +39,34 @@ Para tirar o painel de trás do nginx: `rm /etc/nginx/sites-enabled/sjcyber.conf
 - **Escalonamento:** quem é chamado se ninguém assumir um alerta crítico ou alto. O plantão fica em **Equipe**.
 - **Integração com o infosjp-novo:** veja `INTEGRACAO-INFOSJP.md`.
 - **Relatório mensal:** no cadastro do cliente, informe o e-mail. O PDF do mês anterior sai no dia 1º.
-- **TV na parede:** no Dashboard, clique em **Modo TV**.
+- **TV na parede:** menu **Gestão > Painel de TV** (só administrador). Veja [Painel de TV](#painel-de-tv).
 
 - **Uso da internet:** no dispositivo (MikroTik, OPNsense ou SNMP), informe a interface da internet e a velocidade contratada. Pico curto não gera alerta:
   - **Link cheio agora:** 1 hora seguida acima de 85%. Entra como severidade média.
   - **Contratar mais:** link cheio por 1 hora ou mais em 3 dos últimos 7 dias. É conferido às 8h30 e sempre vai para o WhatsApp e o e-mail ligados.
   - Com dois links no mesmo roteador, cadastre o segundo como "Link de internet", por SNMP, com a interface dele.
+
+## Escolher o que ver: todos, uma empresa ou uma filial
+
+- **Seletor no topo:** a escolha vale em todas as telas até você trocar ou sair.
+- **Não é permissão:** só filtra a tela. Toda a equipe continua podendo ver todos os clientes.
+- **Alerta crítico fora da escolha** aparece em uma faixa vermelha, com o botão **Ver todos**.
+- **Alertas da empresa inteira** aparecem também nas filiais dela.
+- **Busca** procura sempre em todos os clientes.
+- **Sem separação por filial:** domínios, contratos e Gráficos mostram a empresa inteira.
+- **Computador comum desligado** conta como desligado, não como problema. Para contar, marque na página dele o aviso de sem contato.
+
+## Painel de TV
+
+- **Criar:** **Gestão > Painel de TV**, escolha o que mostrar e copie o link. Ele aparece uma vez só.
+- **Duas telas** que se revezam a cada 20 segundos: Operação e Segurança. Com mais de um cliente ou roteador, o mapa e a internet também se revezam.
+- **Atualização:** a tela busca dados a cada 10 segundos. Roteador em envio direto de 5 minutos muda a cada 5 minutos.
+- **Som:** clique em **Ligar o som do alerta** na TV. O navegador não deixa tocar sem esse clique, que precisa ser repetido se a página recarregar.
+- **Segurança:** o link só lê e não abre o resto do painel, mas mostra nomes de lojas, equipamentos e alertas a quem o tiver. Na TV de um cliente, escolha só a empresa ou a filial dele.
+- **Cancelar:** na mesma página. A TV para em até 10 segundos.
+- **Perdeu contato com o painel:** aparece uma faixa vermelha, para ninguém confiar em número parado.
+- **Uso de cada link (Fibra, Starlink):** só no MikroTik. Para comparar com o contratado, preencha **Velocidade contratada de cada link** na página do roteador.
+- **Varredura de portas:** hoje só vem do OPNsense lido pelo app.
 
 ## Bloqueio de sites
 

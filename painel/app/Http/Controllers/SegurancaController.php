@@ -4,30 +4,30 @@ namespace App\Http\Controllers;
 
 use App\Models\Analise;
 use App\Models\Auditoria;
-use App\Models\Cliente;
 use App\Models\Evento;
 use App\Models\Incidente;
 use App\Models\Vizinho;
 use App\Services\Avaliador;
 use App\Services\Ia;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class SegurancaController extends Controller
 {
-    public function index(Request $r)
+    public function index(Request $r, Escopo $e)
     {
         $f = $r->validate(['cliente' => 'nullable|integer', 'tipo' => ['nullable', Rule::in(array_keys(Evento::TIPOS))], 'ip' => 'nullable|string|max:45']);
-        $base = fn () => Evento::query()->when($f['cliente'] ?? null, fn ($q, $c) => $q->where('cliente_id', $c));
+        $base = fn () => $e->em(Evento::query());
         $dia = fn () => $base()->where('ocorrido_em', '>=', now()->subDay());
 
         return view('seguranca', [
-            'f' => $f, 'clientes' => Cliente::orderBy('nome')->get(['id', 'nome']),
+            'f' => $f,
             'falhas' => (int) $dia()->where('tipo', 'login_falha')->sum('quantidade'), 'ips' => $dia()->where('tipo', 'login_falha')->whereNotNull('ip')->distinct()->count('ip'),
             'ameacas' => $dia()->whereIn('tipo', ['ameaca', 'wazuh', 'log_apagado'])->count(),
-            'novos' => Vizinho::where('conhecido', false)->when($f['cliente'] ?? null, fn ($q, $c) => $q->where('cliente_id', $c))->count(),
+            'novos' => $e->em(Vizinho::where('conhecido', false))->count(),
             'origens' => $dia()->where('tipo', 'login_falha')->whereNotNull('ip')->selectRaw('ip, sum(quantidade) as total, count(distinct cliente_id) as clientes, max(ocorrido_em) as ultimo')->groupBy('ip')->orderByDesc('total')->limit(8)->get(),
-            'vizinhos' => Vizinho::with('cliente')->where('conhecido', false)->when($f['cliente'] ?? null, fn ($q, $c) => $q->where('cliente_id', $c))->latest('primeiro_em')->limit(20)->get(),
+            'vizinhos' => $e->em(Vizinho::with('cliente')->where('conhecido', false))->latest('primeiro_em')->limit(20)->get(),
             'eventos' => $base()->with('cliente', 'maquina', 'dispositivo')->when($f['tipo'] ?? null, fn ($q, $t) => $q->where('tipo', $t))->when($f['ip'] ?? null, fn ($q, $i) => $q->where('ip', $i))->latest('id')->paginate(40)->withQueryString(),
         ]);
     }

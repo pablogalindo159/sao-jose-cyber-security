@@ -8,21 +8,21 @@ use App\Models\Backup;
 use App\Models\Cliente;
 use App\Models\Maquina;
 use App\Services\BackupNuvem;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 
 class BackupController extends Controller
 {
-    public function index(Request $r, BackupNuvem $n)
+    public function index(BackupNuvem $n, Escopo $e)
     {
-        $c = $r->validate(['cliente' => 'nullable|integer'])['cliente'] ?? null;
-        $l = Backup::with('cliente', 'maquina')->whereNull('sumiu_em')->when($c, fn ($q) => $q->where('cliente_id', $c))->orderBy('empresa')->orderBy('nome')->get();
+        $l = $e->em(Backup::with('cliente', 'maquina')->whereNull('sumiu_em'))->orderBy('empresa')->orderBy('nome')->get();
         $ordem = ['critica' => 0, 'media' => 1, 'online' => 2];
 
         return view('backup', [
-            'ligado' => BackupNuvem::ligado(), 'estado' => Ajuste::ler('idr_estado'), 'em' => Ajuste::ler('idr_em'), 'cliente' => $c ? Cliente::find($c) : null,
+            'ligado' => BackupNuvem::ligado(), 'estado' => Ajuste::ler('idr_estado'), 'em' => Ajuste::ler('idr_em'),
             'lista' => $l->reject(fn ($b) => $b->ignorar || $b->situacao === 'archived')->sortBy(fn ($b) => $ordem[$b->selo()[0]] ?? 1)->values(),
             'fora' => $l->filter(fn ($b) => $b->ignorar || $b->situacao === 'archived')->values(),
-            'sem' => $n->descobertos()->when($c, fn ($x) => $x->where('cliente_id', $c)),
+            'sem' => $n->descobertos()->filter(fn ($m) => $e->tem($m->cliente_id, $m->unidade_id))->values(),
             'clientes' => Cliente::where('ativo', true)->orderBy('nome')->get(['id', 'nome']),
             'maquinas' => Maquina::emUso()->orderBy('nome')->get(['id', 'cliente_id', 'nome', 'apelido'])->groupBy('cliente_id'),
         ]);

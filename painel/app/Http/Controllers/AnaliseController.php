@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Cliente;
 use App\Models\Dispositivo;
 use App\Models\Maquina;
 use App\Services\Zabbix;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Throwable;
 
@@ -49,18 +49,18 @@ class AnaliseController extends Controller
         return view('historico', compact('x', 'dias', 'series', 'prev', 'leituras', 'erro') + ['busca' => $f['busca'] ?? '']);
     }
 
-    public function graficos(Request $r)
+    public function graficos(Request $r, Escopo $e)
     {
         abort_unless(config('sj.graficos'), 404);
-        $f = $r->validate(['painel' => 'nullable|in:'.implode(',', array_keys(self::PAINEIS)), 'cliente' => 'nullable|exists:clientes,id', 'de' => 'nullable|in:now-6h,now-24h,now-7d,now-30d,now-90d']);
+        $f = $r->validate(['painel' => 'nullable|in:'.implode(',', array_keys(self::PAINEIS)), 'de' => 'nullable|in:now-6h,now-24h,now-7d,now-30d,now-90d']);
         $p = $f['painel'] ?? 'sjcyber-geral';
         if ($p === 'sjcyber-longo' && ! config('sj.graficos_longo')) {
             $p = 'sjcyber-geral';
         }
         $de = $f['de'] ?? ($p === 'sjcyber-longo' ? 'now-90d' : 'now-24h');
 
-        return view('graficos', ['p' => $p, 'de' => $de, 'cliente' => $f['cliente'] ?? null, 'clientes' => Cliente::where('ativo', true)->orderBy('nome')->get(['id', 'nome']),
-            'url' => "/motor-graficos/d/$p?".http_build_query(['orgId' => 1, 'from' => $de, 'to' => 'now', 'theme' => 'dark', 'var-cliente' => $f['cliente'] ?? '$__all']).'&kiosk']);
+        return view('graficos', ['p' => $p, 'de' => $de, 'cliente' => $e->cliente?->id,
+            'url' => "/motor-graficos/d/$p?".http_build_query(['orgId' => 1, 'from' => $de, 'to' => 'now', 'theme' => 'dark', 'var-cliente' => $e->cliente?->id ?? '$__all']).'&kiosk']);
     }
 
     /** O servidor web pergunta aqui antes de abrir o Grafana: quem não entrou no painel não passa. */

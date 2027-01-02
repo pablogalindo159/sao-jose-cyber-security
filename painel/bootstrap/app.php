@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api/v1',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['agente' => AutenticarAgente::class, 'integracao' => \App\Http\Middleware\AutenticarIntegracao::class, '2fa' => ExigirDoisFatores::class]);
+        $middleware->alias(['agente' => AutenticarAgente::class, 'integracao' => \App\Http\Middleware\AutenticarIntegracao::class, '2fa' => ExigirDoisFatores::class, 'escopo' => \App\Http\Middleware\LerEscopo::class]);
         $middleware->web(append: [CabecalhosDeSeguranca::class]);
         $middleware->redirectGuestsTo('/entrar');
         $middleware->redirectUsersTo('/');

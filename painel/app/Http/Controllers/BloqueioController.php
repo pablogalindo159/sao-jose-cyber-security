@@ -10,6 +10,7 @@ use App\Models\Maquina;
 use App\Services\Avaliador;
 use App\Services\BloqueioSites;
 use App\Services\Relatorio;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,12 +22,12 @@ class BloqueioController extends Controller
 {
     public function __construct(private BloqueioSites $b) {}
 
-    public function index()
+    public function index(Escopo $e)
     {
         return view('dns.index', [
-            'servidores' => DnsServidor::with('cliente', 'maquina.unidade', 'unidade', 'grupos.maquinas')->orderBy('cliente_id')->paginate(50),
-            'maquinas' => Maquina::emUso()->with('cliente', 'unidade')->whereNotIn('id', DnsServidor::whereNotNull('maquina_id')->select('maquina_id'))->orderBy('cliente_id')->orderByDesc('tipo')->orderBy('nome')->get(),
-            'clientes' => Cliente::where('ativo', true)->with('unidades')->orderBy('nome')->get(),
+            'servidores' => $e->em(DnsServidor::with('cliente', 'maquina.unidade', 'unidade', 'grupos.maquinas'))->orderBy('cliente_id')->paginate(50),
+            'maquinas' => $e->em(Maquina::emUso())->with('cliente', 'unidade')->whereNotIn('id', DnsServidor::whereNotNull('maquina_id')->select('maquina_id'))->orderBy('cliente_id')->orderByDesc('tipo')->orderBy('nome')->get(),
+            'clientes' => Cliente::where('ativo', true)->when($e->cliente, fn ($q, $c) => $q->whereKey($c->id))->with('unidades')->orderBy('nome')->get(),
         ]);
     }
 

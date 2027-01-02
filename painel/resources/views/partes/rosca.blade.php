@@ -1,0 +1,5 @@
+@php($fx = [['online', 'Online', '#2ee586'], ['atencao', 'Atenção', '#ffd34d'], ['offline', 'Fora do ar', '#ff8078'], ['sem dados', 'Desligado ou sem dados', '#6b7f95']])
+<section class="cx"><h2>Equipamentos</h2>
+@if(!$total)<p class="vazio">Nenhum equipamento ainda.</p><a class="bt s" href="/instalacao">Instalar o app</a>@else
+<div class="rosca"><svg viewBox="0 0 120 120" role="img" aria-label="{{ collect($fx)->map(fn($x)=>$x[1].': '.$conta->get($x[0],0))->join(', ') }}">@php($ac=0)@foreach($fx as [$k,$nm,$cor])@php($f=$conta->get($k,0)/$total*100)@if($f)<circle cx="60" cy="60" r="47" fill="none" stroke="{{ $cor }}" stroke-width="16" pathLength="100" stroke-dasharray="{{ $f<100?max($f-.8,.4):100 }} 100" stroke-dashoffset="{{ -$ac }}" transform="rotate(-90 60 60)"/>@endif @php($ac+=$f)@endforeach<text x="60" y="62" text-anchor="middle" class="g">{{ $total }}</text><text x="60" y="75" text-anchor="middle" class="p">no total</text></svg>
+<ul>@foreach($fx as [$k,$nm,$cor])@if($k!=='sem dados'||$conta->get($k))<li><i style="background:{{ $cor }}"></i>{{ $nm }}<b>{{ $conta->get($k,0) }}</b></li>@endif @endforeach</ul></div>@endif</section>

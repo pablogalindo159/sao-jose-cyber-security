@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Auditoria;
-use App\Models\Cliente;
 use App\Models\Dispositivo;
 use App\Services\PfSense;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +14,7 @@ class VpnController extends Controller
 {
     private function busca(Request $r): array
     {
+        $e = app(Escopo::class);
         $f = $r->validate(['cliente' => 'nullable|integer', 'dispositivo' => 'nullable|integer', 'usuario' => 'nullable|string|max:100', 'ip' => 'nullable|string|max:45', 'de' => 'nullable|date_format:Y-m-d', 'ate' => 'nullable|date_format:Y-m-d'])
             + ['cliente' => null, 'dispositivo' => null, 'usuario' => null, 'ip' => null, 'de' => null, 'ate' => null];
         $f['ate'] ??= now()->format('Y-m-d');
@@ -22,7 +23,7 @@ class VpnController extends Controller
         $q = DB::table('vpn_sessoes as s')->join('dispositivos as d', 'd.id', '=', 's.dispositivo_id')->join('clientes as c', 'c.id', '=', 'd.cliente_id')
             // Entra quem esteve conectado em algum momento do período, mesmo tendo começado antes.
             ->where('s.inicio', '<=', Carbon::parse($f['ate'])->endOfDay())->where('s.visto_em', '>=', Carbon::parse($f['de'])->startOfDay())
-            ->when($f['cliente'], fn ($q, $x) => $q->where('d.cliente_id', $x))->when($f['dispositivo'], fn ($q, $x) => $q->where('d.id', $x))
+            ->when($e->cliente, fn ($q, $x) => $q->where('d.cliente_id', $x->id))->when($e->unidade, fn ($q, $x) => $q->where('d.unidade_id', $x->id))->when($f['dispositivo'], fn ($q, $x) => $q->where('d.id', $x))
             ->when($f['usuario'], fn ($q, $x) => $q->whereRaw("lower(s.usuario) like ? escape '!'", [$l($x)]))->when($f['ip'], fn ($q, $x) => $q->where(fn ($w) => $w->where('s.ip', $x)->orWhere('s.ip_vpn', $x)))
             ->orderByDesc('s.inicio')->orderByDesc('s.id')->select('s.*', 'd.nome as equipamento', 'c.nome as cliente');
 
@@ -33,13 +34,13 @@ class VpnController extends Controller
     {
         [$f, $q] = $this->busca($r);
 
-        return view('vpn', ['f' => $f, 'l' => $q->paginate(100)->withQueryString(), 'clientes' => Cliente::orderBy('nome')->get(['id', 'nome']), 'disp' => $f['dispositivo'] ? Dispositivo::find($f['dispositivo']) : null]);
+        return view('vpn', ['f' => $f, 'l' => $q->paginate(100)->withQueryString(), 'disp' => $f['dispositivo'] ? Dispositivo::find($f['dispositivo']) : null]);
     }
 
     public function csv(Request $r)
     {
         [$f, $q] = $this->busca($r);
-        Auditoria::registrar('Acessos da VPN exportados', $f['cliente'] ? (string) Cliente::find($f['cliente'])?->nome : 'Todos', array_filter($f));
+        Auditoria::registrar('Acessos da VPN exportados', app(Escopo::class)->nome(), array_filter($f));
 
         return response()->streamDownload(function () use ($q) {
             $s = fn ($v) => preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'".$v : (string) $v;

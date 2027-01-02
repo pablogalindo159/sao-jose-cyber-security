@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Auditoria;
-use App\Models\Cliente;
 use App\Models\Dominio;
 use App\Models\Endereco;
 use App\Models\Maquina;
 use App\Services\Externo;
 use App\Services\Sonda;
+use App\Services\Escopo;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -16,16 +16,14 @@ class ExternoController extends Controller
 {
     private const HOST = 'regex:/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/';
 
-    public function index(Request $r)
+    public function index(Escopo $e)
     {
-        $c = $r->validate(['cliente' => 'nullable|integer'])['cliente'] ?? null;
-        $f = fn ($q) => $q->when($c, fn ($x) => $x->where('cliente_id', $c));
+        $c = $e->cliente?->id;
 
         return view('externo', [
-            'cliente' => $c ? Cliente::find($c) : null,
-            'clientes' => Cliente::where('ativo', true)->orderBy('nome')->get(['id', 'nome', 'autorizado_em']),
-            'enderecos' => $f(Endereco::with('cliente', 'maquina'))->orderBy('nome')->get(),
-            'dominios' => $f(Dominio::with('cliente'))->orderBy('dominio')->get(),
+            'cliente' => $e->cliente,
+            'enderecos' => $e->em(Endereco::with('cliente', 'maquina'))->orderBy('nome')->get(),
+            'dominios' => $e->em(Dominio::with('cliente'))->orderBy('dominio')->get(),
             'maquinas' => $c ? Maquina::emUso()->where('cliente_id', $c)->orderByDesc('tipo')->orderBy('nome')->get() : collect(),
         ]);
     }
