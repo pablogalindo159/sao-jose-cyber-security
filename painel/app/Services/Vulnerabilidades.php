@@ -304,6 +304,20 @@ class Vulnerabilidades
         return $this->l;
     }
 
+    /** O export do RouterOS quebra a linha no meio do valor. */
+    public static function juntar(string $t): string
+    {
+        return preg_replace('/\\\\\r?\n\s*/', '', $t);
+    }
+
+    /** Para mostrar na tela: a configuração inteira, sem senhas nem chaves privadas. */
+    public static function mascarar(string $t): string
+    {
+        $t = preg_replace_callback('/(?<![\w-])([a-z0-9-]*(?:password|secret|key|psk|passphrase|community|token)[a-z0-9-]*)=("(?:[^"\\\\]|\\\\.)*"|[^\s"]+)/i', fn ($m) => in_array(strtolower($m[1]), ['public-key', 'host-key', 'host-key-type'], true) || in_array($m[2], ['""', 'yes', 'no'], true) ? $m[0] : $m[1].'=***', self::juntar($t));
+
+        return preg_replace('#<([a-z0-9_-]*(?:pass|passwd|password|secret|key|psk|tls|prv|token|bcrypt|hash)[a-z0-9_-]*)>[^<]+</\1>#i', '<$1>***</$1>', $t);
+    }
+
     /** Para mandar à IA: sem senhas, chaves, usuários nem IP público. */
     public static function limpar(string $t): string
     {

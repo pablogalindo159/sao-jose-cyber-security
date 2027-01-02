@@ -55,7 +55,7 @@ class Dispositivo extends Model
     protected function casts(): array
     {
         return [
-            'verificado_em' => 'datetime', 'respondeu_em' => 'datetime', 'dados_em' => 'datetime', 'dados_app_em' => 'datetime', 'direto_em' => 'datetime', 'direto_desde' => 'datetime', 'direto_cont' => 'array', 'foto_em' => 'datetime', 'dados' => 'array',
+            'verificado_em' => 'datetime', 'respondeu_em' => 'datetime', 'dados_em' => 'datetime', 'dados_app_em' => 'datetime', 'direto_em' => 'datetime', 'direto_desde' => 'datetime', 'direto_cont' => 'array', 'copia_completa' => 'boolean', 'foto_em' => 'datetime', 'dados' => 'array',
             'link_desde' => 'datetime', 'int_tls' => 'boolean', 'permite_acoes' => 'boolean', 'fazer_backup' => 'boolean', 'backup_em' => 'datetime', 'vigiados' => 'array', 'balanceamento' => 'array', 'contadores' => 'array', 'int_usuario' => 'encrypted', 'int_senha' => 'encrypted', 'zbx_comunidade' => 'encrypted',
         ];
     }
@@ -96,10 +96,16 @@ class Dispositivo extends Model
     }
 
     /** Sem leitura recente não é "offline": o problema pode ser só no verificador. */
+    /** Passou da hora do próximo envio direto, com uma folga. */
+    public function diretoAtrasado(): bool
+    {
+        return ! $this->direto_em || $this->direto_em->lt(now()->subSeconds(($this->direto_min ?: 1) * 60 + 90));
+    }
+
     public function situacao(): string
     {
         return match (true) {
-            ! $this->verificado_em || $this->verificado_em->lte(now()->subMinutes(config('sj.minutos_offline'))) => 'sem dados',
+            ! $this->verificado_em || $this->verificado_em->lte(now()->subMinutes(max(config('sj.minutos_offline'), $this->direto_hash && $this->direto_min > 1 ? $this->direto_min + 2 : 0))) => 'sem dados',
             $this->falhas >= self::FALHAS => 'offline',
             default => 'online',
         };

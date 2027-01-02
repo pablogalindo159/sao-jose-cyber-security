@@ -15,6 +15,7 @@ use App\Services\Zabbix;
 use App\Services\Copiador;
 use App\Services\LeituraDireta;
 use App\Services\PfSense;
+use App\Services\Vulnerabilidades;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -88,7 +89,7 @@ class DispositivoController extends Controller
             'd' => $dispositivo->load('cliente', 'unidade', 'maquina'), 'serie' => $s,
             'incidentes' => $dispositivo->incidentes()->with('responsavel')->latest('aberto_em')->limit(10)->get(),
             'uso' => $dispositivo->link_down ? app(UsoLink::class)->analisar($dispositivo, today()->subDays(6), now()) : null,
-            'copias' => $dispositivo->integracao && auth()->user()->can('administrar') ? Copia::where('dispositivo_id', $dispositivo->id)->latest('id')->limit(30)->get(['id', 'dispositivo_id', 'tamanho', 'created_at']) : collect(),
+            'copias' => $dispositivo->integracao && auth()->user()->can('administrar') ? Copia::where('dispositivo_id', $dispositivo->id)->latest('id')->limit(30)->get(['completa', 'sistema_em', 'sistema_tam', 'id', 'dispositivo_id', 'tamanho', 'created_at']) : collect(),
             'comandos' => Comando::with('autor')->where('dispositivo_id', $dispositivo->id)->latest('id')->limit(8)->get(),
         ]);
     }
@@ -209,7 +210,18 @@ class DispositivoController extends Controller
         $ant = Copia::where('dispositivo_id', $copia->dispositivo_id)->where('id', '<', $copia->id)->latest('id')->first();
         Auditoria::registrar('Configuração consultada', $copia->dispositivo->cliente->nome.' / '.$copia->dispositivo->nome);
 
-        return view('dispositivos.copia', ['c' => $copia, 'ant' => $ant, 'dif' => $ant ? Copiador::diferenca($ant->conteudo, $copia->conteudo) : null]);
+        return view('dispositivos.copia', ['c' => $copia, 'ant' => $ant, 'texto' => Vulnerabilidades::mascarar($copia->conteudo),
+            // Compara com os segredos e só depois esconde: senha trocada aparece como linha mudada.
+            'dif' => $ant && $ant->completa === $copia->completa ? array_map(fn ($l) => array_map(fn ($x) => [$x[0], Vulnerabilidades::mascarar($x[1])], $l), Copiador::diferenca(Vulnerabilidades::juntar($ant->conteudo), Vulnerabilidades::juntar($copia->conteudo))) : null]);
+    }
+
+    public function baixarSistema(Copia $copia)
+    {
+        abort_unless($copia->sistema_em, 404);
+        $d = $copia->dispositivo;
+        Auditoria::registrar('Arquivo de restauração baixado', $d->cliente->nome.' / '.$d->nome);
+
+        return response(base64_decode($copia->sistema), 200, ['Content-Type' => 'application/octet-stream', 'Cache-Control' => 'no-store', 'Content-Disposition' => 'attachment; filename="'.Str::slug($d->nome).'-'.$copia->sistema_em->format('Ymd-Hi').'.backup"']);
     }
 
     public function baixarCopia(Copia $copia)
@@ -264,6 +276,7 @@ class DispositivoController extends Controller
             'integracao' => ['nullable', Rule::in(array_keys(Dispositivo::INTEGRACOES))], 'int_porta' => 'nullable|integer|between:1,65535',
             'int_usuario' => 'nullable|string|max:200', 'int_senha' => 'nullable|string|max:300', 'interface_principal' => 'nullable|string|max:100',
             'vigiados' => 'nullable|string|max:5000', 'ssh_porta' => 'nullable|integer|between:1,65535',
+            'direto_min' => 'sometimes|required|in:1,5',
             'link_down' => 'nullable|required_with:link_up|integer|between:1,100000', 'link_up' => 'nullable|required_with:link_down|integer|between:1,100000',
         ]);
         if (! empty($i['link_down']) && (empty($i['interface_principal']) || empty($i['integracao']))) {
@@ -313,6 +326,7 @@ class DispositivoController extends Controller
         $dispositivo->fill($i + ['int_tls' => $r->boolean('int_tls'), 'fazer_backup' => $r->boolean('fazer_backup') && in_array($i['integracao'] ?? '', Dispositivo::COPIA, true)]);
         if ($r->user()->can('administrar')) {
             $dispositivo->permite_acoes = $r->boolean('permite_acoes');
+            $dispositivo->copia_completa = $r->boolean('copia_completa') && $d['tipo'] === 'mikrotik' && $dispositivo->fazer_backup;
         }
         if ($mudou || $r->boolean('liberar_cert')) {
             $dispositivo->fill(['cert_fixado' => null, 'ssh_fixado' => null, 'dados' => null, 'dados_em' => null, 'erro_integracao' => null]);
@@ -336,11 +350,15 @@ class DispositivoController extends Controller
         if ($dispositivo->isDirty(['ip', 'porta', 'maquina_id'])) {
             $dispositivo->fill(['falhas' => 0, 'verificado_em' => null, 'resposta_ms' => null]);
         }
+        $recolar = ! $novo && $dispositivo->direto_hash && $dispositivo->isDirty(['direto_min', 'copia_completa', 'fazer_backup']);
         $dispositivo->save();
         // Se quem verifica cair, ninguém vigia estes dispositivos: precisa avisar.
         $direto || Maquina::whereKey($d['maquina_id'])->update(['avisar_offline' => true]);
         Auditoria::registrar($novo ? 'Dispositivo criado' : 'Dispositivo alterado', $dispositivo->cliente->nome.' / '.$dispositivo->nome, ['ip' => $d['ip']]);
 
+        if ($recolar && $r->user()->can('administrar')) {
+            return redirect("/dispositivos/{$dispositivo->id}/direto")->with('aviso', 'Salvo. Para valer no roteador, gere o comando de novo e cole nele.');
+        }
         if ($direto && ! $dispositivo->direto_hash && $r->user()->can('administrar')) {
             return redirect("/dispositivos/{$dispositivo->id}/direto")->with('ok', 'Dispositivo salvo. Falta ligar o envio direto.');
         }

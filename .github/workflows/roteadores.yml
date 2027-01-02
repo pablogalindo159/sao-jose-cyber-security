@@ -8,7 +8,7 @@ permissions: {contents: read}
 jobs:
   mikrotik:
     name: MikroTik ${{ matrix.versao }}
-    strategy: {fail-fast: false, matrix: {versao: ['6.49.18', '7.12.1', '7.18.2']}}
+    strategy: {fail-fast: false, matrix: {versao: ['6.49.18', '7.12.1', '7.18.2', '7.25.2']}}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,11 +31,31 @@ jobs:
           grep -qE '40[14]' /tmp/h.txt  # conexao segura aceita; a chave e falsa de proposito
       - name: Cola o comando e espera
         run: |
+          # O que so um backup completo devolve: usuario com senha e chave da VPN.
+          bash /tmp/r.sh '/user add name=volta group=full password=Senha123; :if ([:pick [/system resource get version] 0 1] = "7") do={[:parse "/interface wireguard add name=wgteste listen-port=13999"]}; :for i from=1 to=150 do={/ip dhcp-server lease add address=("10.9.0." . $i) mac-address=("02:00:00:00:00:" . [:pick "0123456789ABCDEF" ($i / 16)] . [:pick "0123456789ABCDEF" ($i % 16)]) comment=pc}'
           bash /tmp/r.sh "$(cat /tmp/cmd-mikrotik)" | tee /tmp/i.txt
           bash /tmp/r.sh '/system scheduler print detail; /log print' | tail -40
           sleep 130
-          bash .github/roteadores/confere.sh mikrotik ${{ matrix.versao != '7.18.2' && 'semcopia' || '' }}
+          bash .github/roteadores/confere.sh mikrotik ${{ startsWith(matrix.versao, '6') && 'semcopia' || matrix.versao == '7.12.1' && 'semcopia' || '' }}
           grep -q Pronto /tmp/i.txt
+          bash /tmp/r.sh '/file print'
+      - name: Peso do script
+        run: |
+          bash /tmp/r.sh '/system scheduler disable [find]; /tool fetch url=http://10.0.2.2:8000/antigo.rsc dst-path=antigo.rsc output=file; :delay 1s; /import file-name=antigo.rsc' | tail -2
+          for s in ANTIGO SJ-DIRETO; do bash /tmp/r.sh ":put (\"$s \" . [:tostr [:time {/system script run $s}]])" | tail -1; done || true
+      - name: Apaga tudo e volta pela copia
+        if: matrix.versao == '7.18.2' || matrix.versao == '7.25.2'
+        run: |
+          (cd painel; php artisan tinker --execute='$c=App\Models\Copia::whereNotNull("sistema_em")->latest("id")->firstOrFail();file_put_contents("public/volta.backup",base64_decode($c->sistema));echo "restauracao ",$c->sistema_tam," completa ",json_encode($c->completa)," chave ",preg_match("/private-key=/",$c->conteudo),"\n";')
+          CHAVE=$(bash /tmp/r.sh ':put [/interface wireguard get wgteste private-key]' | tr -d '\r')
+          bash /tmp/r.sh '/user remove volta; /interface wireguard remove wgteste; /ip dhcp-server lease remove [find]; :put ("restam " . [:len [/interface wireguard find]])'
+          bash /tmp/r.sh '/tool fetch url=http://10.0.2.2:8000/volta.backup dst-path=volta.backup output=file; :delay 2s; /file print where name~"volta"'
+          timeout 30 bash /tmp/r.sh '/system backup load name=volta.backup password=""' || true
+          sleep 20
+          for i in $(seq 40); do bash /tmp/r.sh ':put ok' | grep -q ok && break; sleep 3; done
+          DEPOIS=$(bash /tmp/r.sh ':put [/interface wireguard get wgteste private-key]' | tr -d '\r')
+          [ -n "$CHAVE" ] && [ "$CHAVE" = "$DEPOIS" ] && echo "chave da VPN voltou igual"
+          sshpass -p Senha123 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o PubkeyAuthentication=no volta@127.0.0.1 ':put ("usuario voltou com a senha, leases " . [:len [/ip dhcp-server lease find]])' | grep "leases 150"
       - if: failure()
         run: tail -30 /tmp/painel.txt; tail -40 painel/storage/logs/laravel.log | cut -c1-400; bash /tmp/r.sh '/log print'
   opnsense:

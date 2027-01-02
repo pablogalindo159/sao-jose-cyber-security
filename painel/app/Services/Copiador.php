@@ -11,7 +11,7 @@ class Copiador
 {
     public function __construct(private Avaliador $avaliador) {}
 
-    public function receber(Dispositivo $d, string $conteudo, ?string $chaveSsh): array
+    public function receber(Dispositivo $d, string $conteudo, ?string $chaveSsh, bool $completa = false): array
     {
         if (strlen($conteudo) < 50) {
             return ['ok' => false, 'texto' => 'A configuração veio vazia.'];
@@ -26,17 +26,38 @@ class Copiador
         if ($ant?->hash === $hash) {
             return ['ok' => true, 'texto' => 'Sem mudanças desde a última cópia.'];
         }
-        Copia::create(['dispositivo_id' => $d->id, 'hash' => $hash, 'conteudo' => $conteudo, 'tamanho' => strlen($conteudo)]);
+        Copia::create(['dispositivo_id' => $d->id, 'hash' => $hash, 'conteudo' => $conteudo, 'tamanho' => strlen($conteudo), 'completa' => $completa]);
         $manter = Copia::where('dispositivo_id', $d->id)->latest('id')->limit(config('sj.copias_guardadas'))->pluck('id');
         Copia::where('dispositivo_id', $d->id)->whereNotIn('id', $manter)->delete();
         rescue(fn () => app(Vulnerabilidades::class)->analisar($d));
         if (! $ant) {
             return ['ok' => true, 'texto' => 'Primeira cópia guardada.'];
         }
+        if ($ant->completa !== $completa) {
+            // Só passou a vir com as senhas, ou deixou de vir: ninguém mexeu no roteador.
+            return ['ok' => true, 'texto' => 'Nova versão guardada.'];
+        }
         Evento::create(['cliente_id' => $d->cliente_id, 'dispositivo_id' => $d->id, 'tipo' => 'config_alterada', 'detalhe' => 'Diferente da cópia de '.$ant->created_at->format('d/m/Y H:i'), 'quantidade' => 1, 'ocorrido_em' => now()]);
         $this->avaliador->abrir($d, 'cfg', 'baixa', 'Configuração alterada: confira se foi a sua equipe', 'seguranca');
 
         return ['ok' => true, 'texto' => 'Nova versão guardada: a configuração mudou.'];
+    }
+
+    /** Arquivo de restauração do MikroTik. Muda todo dia, mesmo sem mexerem em nada: acompanha a versão mais nova. */
+    public function sistema(Dispositivo $d, string $b): array
+    {
+        // Cabeçalho do arquivo sem senha: assinatura e tamanho total. Se cortou no caminho, o tamanho não bate.
+        if (strlen($b) < 100 || substr($b, 0, 4) !== "\x88\xAC\xA1\xB1" || unpack('V', $b, 4)[1] !== strlen($b)) {
+            return ['ok' => false, 'texto' => 'Arquivo de restauração incompleto.'];
+        }
+        if (! $c = Copia::where('dispositivo_id', $d->id)->latest('id')->first()) {
+            return ['ok' => false, 'texto' => 'Falta a cópia da configuração.'];
+        }
+        $c->update(['sistema' => base64_encode($b), 'sistema_tam' => strlen($b), 'sistema_em' => now()]);
+        $manter = Copia::where('dispositivo_id', $d->id)->whereNotNull('sistema_em')->latest('id')->limit(10)->pluck('id');
+        Copia::where('dispositivo_id', $d->id)->whereNotNull('sistema_em')->whereNotIn('id', $manter)->update(['sistema' => null, 'sistema_tam' => null, 'sistema_em' => null]);
+
+        return ['ok' => true, 'texto' => 'Arquivo de restauração guardado.'];
     }
 
     /** Linhas que saíram e entraram entre duas versões. */

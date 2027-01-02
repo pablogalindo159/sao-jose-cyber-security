@@ -167,6 +167,7 @@ Route::middleware(['auth', '2fa'])->group(function () {
         Route::post('dispositivos/{dispositivo}/balanceamento', [DispositivoController::class, 'balancear']);
         Route::post('dispositivos/{dispositivo}/peers', [DispositivoController::class, 'criarPeer']);
         Route::get('copias/{copia}', [DispositivoController::class, 'copia']);
+        Route::get('copias/{copia}/sistema', [DispositivoController::class, 'baixarSistema']);
         Route::get('copias/{copia}/baixar', [DispositivoController::class, 'baixarCopia']);
         Route::post('maquinas/{maquina}/servico', [MaquinaController::class, 'reiniciarServico']);
         Route::post('plantoes', [EquipeController::class, 'plantao']);

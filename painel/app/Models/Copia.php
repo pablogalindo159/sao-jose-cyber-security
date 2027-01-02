@@ -11,10 +11,10 @@ class Copia extends Model
 
     protected $guarded = ['id'];
 
-    protected $hidden = ['conteudo'];
+    protected $hidden = ['conteudo', 'sistema'];
 
     // Configuração de roteador traz segredos: fica cifrada no banco.
-    protected $casts = ['conteudo' => 'encrypted'];
+    protected $casts = ['conteudo' => 'encrypted', 'sistema' => 'encrypted', 'completa' => 'boolean', 'sistema_em' => 'datetime'];
 
     public function dispositivo(): BelongsTo
     {

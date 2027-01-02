@@ -1,16 +1,25 @@
-# Sao Jose Cyber Security: copia da configuracao, sem as senhas.
-/export file=sj-copia
-:delay 3s
-:local t [/file get sj-copia.rsc size]
-:local p 0
-:local i 0
-:while ($p < $t) do={
-  :local b ([/file read file=sj-copia.rsc offset=$p chunk-size=30000 as-value]->"data")
-  :set p ($p + 30000)
-  :local f 0
-  :if ($p >= $t) do={ :set f 1 }
-  /tool fetch url="@URL@/api/v1/direto/copia/$i/$f" http-method=post http-header-field="Authorization: Bearer @TOKEN@,Content-Type: text/plain" http-data=$b output=none@CERT@
-  :set i ($i + 1)
-  :delay 1s
+# Sao Jose Cyber Security: copia da configuracao.
+:local envia do={
+  :local t [/file get $arq size]
+  :local p 0
+  :local i 0
+  :while ($p < $t) do={
+    :local b ([/file read file=$arq offset=$p chunk-size=24000 as-value]->"data")
+    :if ($bin) do={ :set b [:convert $b to=base64] }
+    :set p ($p + 24000)
+    :local f 0
+    :if ($p >= $t) do={ :set f 1 }
+    /tool fetch url="@URL@/api/v1/direto/$rota/$i/$f" http-method=post http-header-field="Authorization: Bearer @TOKEN@,Content-Type: text/plain" http-data=$b output=none@CERT@
+    :set i ($i + 1)
+    :delay 1s
+  }
 }
-/file remove sj-copia.rsc
+:local ok true
+:do {
+  /export@SEGREDOS@ file=sj-copia
+  :delay 3s
+  $envia arq="sj-copia.rsc" rota="copia" bin=false
+} on-error={ :set ok false }
+:do { /file remove sj-copia.rsc } on-error={}
+#SISTEMA#
+:if (!$ok) do={ :error "SJ-DIRETO-COPIA: a copia da configuracao falhou" }

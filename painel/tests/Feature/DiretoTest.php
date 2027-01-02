@@ -192,6 +192,76 @@ class DiretoTest extends TestCase
         $this->assertStringContainsString('Bearer [chave] fim', Copia::sole()->conteudo);
     }
 
+    public function test_copia_completa_e_arquivo_de_restauracao(): void
+    {
+        [$d, $t] = $this->roteador('mikrotik', ['fazer_backup' => true]);
+        $ini = "# x by RouterOS 7.18\n/ip address add address=1.1.1.1\n".str_repeat("/a\n", 20);
+        $this->envia($t, $ini, '/copia/0/1');
+        $b = fn (string $m) => "\x88\xAC\xA1\xB1".pack('V', 8 + 300).str_pad($m, 300, "\0\xFF");
+        $this->envia($t, base64_encode($b('a')), '/copia-sistema/0/1', 403);
+
+        // Só administrador liga, e o painel pede para colar de novo.
+        $f = ['nome' => 'Borda', 'tipo' => 'mikrotik', 'ip' => '192.168.0.1', 'fazer_backup' => 1, 'copia_completa' => 1, 'direto_min' => 5];
+        $this->como('tecnico');
+        $this->put("/dispositivos/{$d->id}", $f);
+        $this->assertSame([false, 5], [$d->fresh()->copia_completa, $d->fresh()->direto_min]);
+        $this->como('admin');
+        $this->put("/dispositivos/{$d->id}", $f)->assertRedirect("/dispositivos/{$d->id}/direto")->assertSessionHas('aviso');
+        $this->get("/dispositivos/{$d->id}/direto")->assertSee('gere o comando de novo')->assertSee('a cada 5 minutos');
+        $s = $this->withToken($t)->get('http://localhost/api/v1/direto/instalar')->getContent();
+        foreach (['show-sensitive', 'interval=5m', 'dont-encrypt=yes', 'ftp,sensitive', '4 5]] < 5)'] as $x) {
+            $this->assertStringContainsString($x, $s);
+        }
+        $this->assertDoesNotMatchRegularExpression('/@[A-Z]+@|#SISTEMA#/', $s);
+
+        $seg = "/interface wireguard add name=wg1 private-key=\\\r\n    \"SEGREDO1=\"\n/interface wireguard peers add public-key=\"PUBLICA=\" preshared-key=\"SEGREDO2\"\n/ppp secret add name=ana password=SEGREDO3\n";
+        $this->envia($t, $ini.$seg, '/copia/0/1');
+        // Passar a vir completa não é alguém mexendo no roteador.
+        $this->assertSame(0, Evento::where('tipo', 'config_alterada')->count());
+        $a = $b('tudo');
+        $this->envia($t, base64_encode(substr($a, 0, 150)), '/copia-sistema/0/0');
+        $this->envia($t, base64_encode(substr($a, 150)), '/copia-sistema/1/1');
+        $this->envia($t, base64_encode(substr($a, 0, 200)), '/copia-sistema/0/1', 422);
+        $this->envia($t, 'não é base64', '/copia-sistema/0/1', 422);
+        $c = Copia::latest('id')->first();
+        $this->assertTrue($c->completa);
+        $this->assertStringNotContainsString(base64_encode($a), DB::table('copias')->where('id', $c->id)->value('sistema'));
+
+        $this->assertSame($a, $this->get("/copias/{$c->id}/sistema")->assertOk()->getContent());
+        $this->assertStringContainsString('SEGREDO1', $this->get("/copias/{$c->id}/baixar")->getContent());
+        $this->get("/copias/{$c->id}")->assertOk()->assertSee('PUBLICA=')->assertDontSee('SEGREDO')->assertSee('Arquivo de restauração');
+        // Senha trocada aparece como mudança, mas escondida.
+        $this->envia($t, $ini.str_replace('SEGREDO3', 'SEGREDO4', $seg), '/copia/0/1');
+        $this->assertSame(1, Evento::where('tipo', 'config_alterada')->count());
+        $n = Copia::latest('id')->first();
+        $this->get("/copias/{$n->id}")->assertOk()->assertSee('O que mudou')->assertSee('password=***')->assertDontSee('SEGREDO');
+        $this->get($d->link())->assertOk()->assertSee('O roteador envia a cópia toda noite')->assertDontSee('Copiar agora');
+        $this->como('tecnico');
+        $this->get("/copias/{$c->id}/sistema")->assertForbidden();
+    }
+
+    public function test_envio_a_cada_cinco_minutos(): void
+    {
+        $this->travelTo('2027-01-05 10:00:00');
+        [$d, $t] = $this->roteador('mikrotik', ['direto_min' => 5]);
+        $this->envia($t, $this->ros());
+        $this->travel(5)->minutes();
+        $this->artisan('sj:verificar');
+        $d->refresh();
+        $this->assertSame(['online', 0], [$d->situacao(), $d->falhas]);
+        // Sem a lista do DHCP desta vez, vale a anterior; lista vazia de verdade apaga.
+        $sem = preg_replace('/^lease.*\n/m', '', $this->ros());
+        $this->envia($t, $sem);
+        $this->assertSame('pc-ana', $d->fresh()->dados['dhcp'][0]['nome']);
+        $this->envia($t, str_replace("\nfim", "\nlease_ok\nfim", $sem));
+        $this->assertArrayNotHasKey('dhcp', $d->fresh()->dados);
+        foreach (range(1, 10) as $i) {
+            $this->travel(1)->minutes();
+            $this->artisan('sj:verificar');
+        }
+        $this->assertSame('offline', $d->fresh()->situacao());
+    }
+
     public function test_junto_com_o_servidor(): void
     {
         $m = Maquina::forceCreate(['uuid' => (string) str()->uuid(), 'cliente_id' => $this->c->id, 'identificador' => str_repeat('a', 64), 'token_hash' => hash('sha256', str_repeat('t', 64)), 'nome' => 'SRV', 'tipo' => 'servidor', 'sistema' => 'windows', 'versao_app' => '1.16.0', 'visto_em' => now()])->fresh();

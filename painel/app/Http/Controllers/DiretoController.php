@@ -7,6 +7,7 @@ use App\Models\Dispositivo;
 use App\Services\Avaliador;
 use App\Services\Copiador;
 use App\Services\LeituraDireta;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -92,14 +93,10 @@ class DiretoController extends Controller
         return response()->json(['message' => 'Recebido.']);
     }
 
-    /** A cópia vem em partes: o MikroTik não envia arquivo grande de uma vez. */
-    public function copia(Request $r, Copiador $c, int $parte, int $fim)
+    /** O arquivo vem em partes: o MikroTik não envia nada grande de uma vez. Devolve o texto inteiro na última. */
+    private function juntar(Dispositivo $d, string $qual, int $parte, int $fim, string $b): JsonResponse|string
     {
-        $d = $this->equipamento($r);
-        // Quem não pediu cópia não recebe a configuração aqui.
-        abort_unless($d->fazer_backup, 403);
-        $k = "direto:copia:{$d->id}";
-        $b = $r->getContent();
+        $k = "direto:$qual:{$d->id}";
         $antes = $parte === 0 ? ['n' => 0, 't' => ''] : rescue(fn () => Crypt::decrypt(Cache::get($k)), null, false);
         if (! $antes || $antes['n'] !== $parte || strlen($antes['t']) + strlen($b) > 8_000_000) {
             Cache::forget($k);
@@ -114,11 +111,42 @@ class DiretoController extends Controller
             return response()->json(['message' => 'Parte recebida.']);
         }
         Cache::forget($k);
+
+        return $t;
+    }
+
+    public function copia(Request $r, Copiador $c, int $parte, int $fim)
+    {
+        $d = $this->equipamento($r);
+        // Quem não pediu cópia não recebe a configuração aqui.
+        abort_unless($d->fazer_backup, 403);
+        $t = $this->juntar($d, 'copia', $parte, $fim, $r->getContent());
+        if (! is_string($t)) {
+            return $t;
+        }
         $ok = $d->tipo === 'mikrotik' ? str_contains($t, 'RouterOS') : str_contains($t, $d->tipo === 'pfsense' ? '</pfsense>' : '</opnsense>');
         if (! $ok) {
             return response()->json(['message' => 'Cópia incompleta.'], 422);
         }
-        $x = $c->receber($d, $this->semChave($r, preg_replace('/^# .*by RouterOS.*\r?\n/m', '', $t)), null);
+        $x = $c->receber($d, $this->semChave($r, preg_replace('/^# .*by RouterOS.*\r?\n/m', '', $t)), null, $d->tipo !== 'mikrotik' || $d->copia_completa);
+
+        return response()->json(['message' => $x['texto']], $x['ok'] ? 200 : 422);
+    }
+
+    /** Arquivo de restauração do MikroTik, em base64. */
+    public function sistema(Request $r, Copiador $c, int $parte, int $fim)
+    {
+        $d = $this->equipamento($r);
+        abort_unless($d->fazer_backup && $d->copia_completa && $d->tipo === 'mikrotik', 403);
+        $b = base64_decode(trim($r->getContent()), true);
+        if (! $b) {
+            return response()->json(['message' => 'Parte inválida.'], 422);
+        }
+        $t = $this->juntar($d, 'sistema', $parte, $fim, $b);
+        if (! is_string($t)) {
+            return $t;
+        }
+        $x = $c->sistema($d, $t);
 
         return response()->json(['message' => $x['texto']], $x['ok'] ? 200 : 422);
     }

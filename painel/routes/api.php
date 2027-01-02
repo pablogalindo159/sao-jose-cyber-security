@@ -16,6 +16,7 @@ Route::get('bloqueio/{token}.txt', [BloqueioController::class, 'paraRoteador'])-
 Route::middleware('throttle:agente')->prefix('direto')->group(function () {
     Route::get('instalar', [DiretoController::class, 'instalar']);
     Route::post('/', [DiretoController::class, 'receber']);
+    Route::post('copia-sistema/{parte}/{fim}', [DiretoController::class, 'sistema'])->whereNumber('parte')->whereIn('fim', ['0', '1']);
     Route::post('copia/{parte}/{fim}', [DiretoController::class, 'copia'])->whereNumber('parte')->whereIn('fim', ['0', '1']);
 });
 

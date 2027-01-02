@@ -155,7 +155,7 @@ class Avaliador
                 $d->cert_fixado = strtolower($x['cert']);
             }
             // Com o modo direto trazendo os dados, só interessa a falha do app se ele já lia.
-            if (empty($x['erro']) || $d->dados_app_em || ! $d->direto_em?->gt(now()->subMinutes(3))) {
+            if (empty($x['erro']) || $d->dados_app_em || $d->diretoAtrasado()) {
                 $d->erro_integracao = $x['erro'] ?? null;
             }
             if (is_array($x['dados'] ?? null) && empty($x['erro'])) {

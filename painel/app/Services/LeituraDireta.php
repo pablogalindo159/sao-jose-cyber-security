@@ -21,11 +21,11 @@ class LeituraDireta
         return rtrim((string) config('app.url'), '/');
     }
 
-    private static function arquivo(string $n, string $token): string
+    private static function arquivo(string $n, string $token, int $min = 1): string
     {
         $seguro = str_starts_with(self::url(), 'https://');
 
-        return strtr(file_get_contents(resource_path("direto/$n")), ['@URL@' => self::url(), '@TOKEN@' => $token, '@CERT@' => $seguro ? ' check-certificate=yes-without-crl' : '']);
+        return strtr(file_get_contents(resource_path("direto/$n")), ['@MIN@' => (string) $min, '@URL@' => self::url(), '@TOKEN@' => $token, '@CERT@' => $seguro ? ' check-certificate=yes-without-crl' : '']);
     }
 
     /** O que o técnico cola no equipamento. */
@@ -57,22 +57,26 @@ class LeituraDireta
 
     private static function instaladorRos(Dispositivo $d, string $token): string
     {
-        $base = self::arquivo('routeros.rsc', $token);
+        $min = $d->direto_min ?: 1;
+        $base = self::arquivo('routeros.rsc', $token, $min);
         $v6 = self::ros(str_replace("#7#\n", '', $base));
         $v7 = self::ros(str_replace("#7#\n", self::arquivo('routeros7.rsc', $token), $base));
         $r = [
             '/system scheduler remove [find where name~"^SJ-DIRETO"]', '/system script remove [find where name~"^SJ-DIRETO"]',
             ':local v [/system resource get version]', ':local m [:tonum [:pick $v 0 [:find $v "."]]]',
             ':if ($m >= 7) do={/system script add name=SJ-DIRETO policy=read,write,test,policy source='.$v7.'} else={/system script add name=SJ-DIRETO policy=read,write,test,policy,ftp source='.$v6.'}',
-            '/system scheduler add name=SJ-DIRETO interval=1m policy=read,write,test,policy,ftp on-event="/system script run SJ-DIRETO"',
+            '/system scheduler add name=SJ-DIRETO interval='.$min.'m policy=read,write,test,policy,ftp on-event="/system script run SJ-DIRETO"',
         ];
         if ($d->fazer_backup) {
             $h = sprintf('03:%02d:00', $d->id % 60);
+            // Chaves e senhas só saem do roteador se o administrador pediu a cópia completa.
+            $pol = 'read,write,test,policy,ftp'.($d->copia_completa ? ',sensitive' : '');
+            $copia = strtr(self::arquivo('routeros-copia.rsc', $token), ['@SEGREDOS@' => $d->copia_completa ? ' show-sensitive' : '', "#SISTEMA#\n" => $d->copia_completa ? self::arquivo('routeros-sistema.rsc', $token) : '']);
             $r[] = ':local r [:pick $v ([:find $v "."] + 1) [:len $v]]';
             $r[] = ':local n [:tonum [:pick $r 0 2]]';
             $r[] = ':if ([:typeof $n] != "num") do={:set n [:tonum [:pick $r 0 1]]}';
             // Só a partir da 7.13 o roteador consegue ler um arquivo grande em partes.
-            $r[] = ':if (($m > 7) or (($m = 7) and ($n >= 13))) do={/system script add name=SJ-DIRETO-COPIA policy=read,write,test,policy,ftp source='.self::ros(self::arquivo('routeros-copia.rsc', $token)).'; /system scheduler add name=SJ-DIRETO-COPIA interval=1d start-time='.$h.' policy=read,write,test,policy,ftp on-event="/system script run SJ-DIRETO-COPIA"; :do {/system script run SJ-DIRETO-COPIA} on-error={:put "A copia da configuracao falhou"}} else={:put "A copia da configuracao precisa do RouterOS 7.13"}';
+            $r[] = ':if (($m > 7) or (($m = 7) and ($n >= 13))) do={/system script add name=SJ-DIRETO-COPIA policy='.$pol.' source='.self::ros($copia).'; /system scheduler add name=SJ-DIRETO-COPIA interval=1d start-time='.$h.' policy='.$pol.' on-event="/system script run SJ-DIRETO-COPIA"; :do {/system script run SJ-DIRETO-COPIA} on-error={:put "A copia da configuracao falhou"}} else={:put "A copia da configuracao precisa do RouterOS 7.13"}';
         }
         $r[] = '/system script run SJ-DIRETO';
         $r[] = ':put "Pronto: o roteador ja envia os dados ao painel."';
@@ -90,6 +94,7 @@ class LeituraDireta
             'cron.php' => file_get_contents(resource_path('direto/pfsense-cron.php')),
         ];
         $min = $d->id % 60;
+        $cada = ($d->direto_min ?: 1) > 1 ? '*/'.$d->direto_min : '*';
         $copia = $d->fazer_backup ? "$min" : 'nao';
         $s = "#!/bin/sh\nset -e\numask 077\n".($pf ? "test -f /etc/inc/config.inc || { echo 'Este comando e para o pfSense.'; exit 1; }\n" : "test -d /usr/local/opnsense || { echo 'Este comando e para o OPNsense.'; exit 1; }\n");
         $s .= "mkdir -p /usr/local/sjcyber\ncd /usr/local/sjcyber\n";
@@ -99,9 +104,9 @@ class LeituraDireta
             }
         }
         if ($pf) {
-            $s .= "printf '#!/bin/sh\\n/usr/local/bin/php /usr/local/sjcyber/cron.php nao nao && rm -rf /usr/local/sjcyber && echo Removido.\\n' > remover.sh\n/usr/local/bin/php cron.php sim $copia\n";
+            $s .= "printf '#!/bin/sh\\n/usr/local/bin/php /usr/local/sjcyber/cron.php nao nao x && rm -rf /usr/local/sjcyber && echo Removido.\\n' > remover.sh\n/usr/local/bin/php cron.php sim $copia '$cada'\n";
         } else {
-            $s .= "{ echo 'PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin'; echo '* * * * * root /bin/sh /usr/local/sjcyber/enviar.sh dados >/dev/null 2>&1'; ".($d->fazer_backup ? "echo '$min 3 * * * root /bin/sh /usr/local/sjcyber/enviar.sh copia >/dev/null 2>&1'; " : '')."} > /tmp/sjcyber.cron\nmkdir -p /usr/local/etc/cron.d\nmv /tmp/sjcyber.cron /usr/local/etc/cron.d/sjcyber\nchmod 600 /usr/local/etc/cron.d/sjcyber\n";
+            $s .= "{ echo 'PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin'; echo '$cada * * * * root /bin/sh /usr/local/sjcyber/enviar.sh dados >/dev/null 2>&1'; ".($d->fazer_backup ? "echo '$min 3 * * * root /bin/sh /usr/local/sjcyber/enviar.sh copia >/dev/null 2>&1'; " : '')."} > /tmp/sjcyber.cron\nmkdir -p /usr/local/etc/cron.d\nmv /tmp/sjcyber.cron /usr/local/etc/cron.d/sjcyber\nchmod 600 /usr/local/etc/cron.d/sjcyber\n";
             $s .= "printf '#!/bin/sh\\nrm -f /usr/local/etc/cron.d/sjcyber && rm -rf /usr/local/sjcyber && echo Removido.\\n' > remover.sh\n";
         }
 
@@ -131,6 +136,10 @@ class LeituraDireta
         }
         $cont = $d->direto_cont ?? [];
         [$dados, $falhas] = $ros ? self::routeros(mb_scrub($j, 'UTF-8'), $cont) : self::firewall($j, $d->tipo, $cont);
+        if ($ros && ! isset($dados['dhcp']) && ! str_contains($j, "\nlease_ok")) {
+            // Não veio desta vez: vale a última lista.
+            $dados += array_intersect_key($d->dados ?? [], ['dhcp' => 1]);
+        }
         $this->taxas($dados, $cont);
         DB::transaction(function () use ($d, $dados, $cont, $ip, $falhas) {
             $d->fill(['direto_em' => now(), 'direto_ip' => $ip, 'direto_cont' => $cont]);
@@ -162,9 +171,12 @@ class LeituraDireta
     public function vigiar(): void
     {
         foreach (Dispositivo::emUso()->with('maquina')->whereNotNull('direto_hash')->whereNotNull('direto_em')->where('direto_em', '<', now()->subSeconds(150))->get() as $d) {
+            if (! $d->diretoAtrasado()) {
+                continue;
+            }
             if (self::appVerifica($d)) {
                 // O computador da rede confere se ele está no ar; aqui só faltou o envio.
-                $d->direto_em->lt(now()->subMinutes(10)) && $d->falhas === 0 && $this->a->abrir($d, 'direto', 'media', 'O envio direto parou: o servidor da rede segue lendo');
+                $d->direto_em->lt(now()->subMinutes(max(10, 3 * $d->direto_min))) && $d->falhas === 0 && $this->a->abrir($d, 'direto', 'media', 'O envio direto parou: o servidor da rede segue lendo');
 
                 continue;
             }
